@@ -86,6 +86,8 @@ impl Game {
         }
         for v in &mut self.inst[..4] { v.clear(); }
         self.trees.clear();
+        let route = &self.route;
+        let near = |a: f32, b: f32| route.iter().any(|r| (r.0 - a).hypot(r.1 - b) < 7.0);
         for i in 0..60 { for j in 0..60 {
             let (gi, gj) = (((cx - 84.0) / 2.8).ceil() + i as f32, ((cz - 84.0) / 2.8).ceil() + j as f32);
             let (x, z) = (gi * 2.8, gj * 2.8);
@@ -93,7 +95,8 @@ impl Game {
             let (a, b) = (x + rnd(gi, gj, 2) * 2.6, z + rnd(gi, gj, 3) * 2.6);
             let (y, s) = (height(a, b), 0.7 + rnd(gi, gj, 4) * 0.8);
             if y < 9.0 || y > 40.0 { continue; }
-            if q < 0.68 && y < 32.0 {
+            if near(a, b) {
+            } else if q < 0.68 && y < 32.0 {
                 let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
                 self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]);
                 self.trees.push([a, b, 0.22 * s]);
