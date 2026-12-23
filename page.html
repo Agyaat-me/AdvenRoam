@@ -29,14 +29,22 @@ const tv=g.createVertexArray();g.bindVertexArray(tv);const tb=buf(view(1));att(0
 const wv=g.createVertexArray();g.bindVertexArray(wv);buf(new Float32Array([-99,8,-99,99,8,-99,-99,8,99,99,8,99]));att(0,3,12,0);
 const inst=k=>{const o=meshes[k],d=view(k+7);g.bindBuffer(34962,o.i);g.bufferData(34962,d,35048);o.c=d.length/4};
 let first=1;
-$('t').textContent=matchMedia('(pointer:fine)').matches?'Click to look around · WASD walk · Shift run · Space jump · Esc release':'Left thumb walks, push far to run · Right thumb looks';
+let A,noise,master,muted=0,stepN=0,flags=0;
+function audio(){if(A){A.resume();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;A=new X();master=A.createGain();master.gain.value=muted?0:1;master.connect(A.destination);
+noise=A.createBuffer(1,A.sampleRate*2,A.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const s=A.createBufferSource(),f=A.createBiquadFilter(),v=A.createGain();s.buffer=noise;s.loop=true;f.type='lowpass';f.frequency.value=420;v.gain.value=.07;s.connect(f);f.connect(v);v.connect(master);s.start()}
+function env(src,vol,at,len){const v=A.createGain(),t=A.currentTime+at;v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(vol,t+.01);v.gain.exponentialRampToValueAtTime(.001,t+len);src.connect(v);v.connect(master);src.start(t);src.stop(t+len)}
+function tone(a,b,at,len,vol){if(!A)return;const o=A.createOscillator(),t=A.currentTime+at;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);env(o,vol,at,len)}
+function crunch(){if(!A)return;const s=A.createBufferSource(),f=A.createBiquadFilter();s.buffer=noise;f.type='bandpass';f.frequency.value=700+Math.random()*600;s.connect(f);const v=A.createGain(),t=A.currentTime;v.gain.setValueAtTime(.25,t);v.gain.exponentialRampToValueAtTime(.001,t+.13);f.connect(v);v.connect(master);s.start(t,Math.random());s.stop(t+.13)}
+addEventListener('pointerup',audio);addEventListener('keydown',e=>{audio();if(e.code=='KeyM'&&master)master.gain.value=(muted^=1)?0:1});
+$('t').textContent=matchMedia('(pointer:fine)').matches?'Click to look around · WASD walk · Shift run · Space jump · M mute · Esc release':'Left thumb walks, push far to run · Right thumb looks';
 const MM=document.createElement('canvas');MM.width=MM.height=129;MM.style.cssText='position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:min(34vw,170px);height:auto;border:2px solid #fff;border-radius:8px;pointer-events:none';document.body.appendChild(MM);
 const mc=MM.getContext('2d'),img=mc.createImageData(129,129);let x0=0,z0=0;
 function paint(l){x0=l[0];z0=l[2];for(let i=0;i<16641;i++){const h=l[i*3+1],sh=1+Math.max(-.3,Math.min(.3,(h-(i>129?l[(i-130)*3+1]:h))*.18)),c=h<8?[50,105,140]:h<9?[170,150,105]:h<32?[50+h,95+h,40]:h<38?[125,115,105]:[235,240,245];img.data.set([c[0]*sh,c[1]*sh,c[2]*sh,255],i*4)}}
 function map(ex,ez,yaw){mc.putImageData(img,0,0);const at=(x,z)=>[Math.max(5,Math.min(124,(x-x0)/1.5)),Math.max(5,Math.min(124,(z-z0)/1.5))],f=view(11);
 if(f.length){const[x,y]=at(f[0],f[2]);mc.fillStyle='#e8261a';mc.strokeStyle='#fff';mc.lineWidth=2;mc.beginPath();mc.arc(x,y,5,0,7);mc.fill();mc.stroke()}
 const[x,y]=at(ex,ez);mc.save();mc.translate(x,y);mc.rotate(yaw);mc.fillStyle='#ffd21f';mc.strokeStyle='#000';mc.lineWidth=1.5;mc.beginPath();mc.moveTo(0,-8);mc.lineTo(5,6);mc.lineTo(-5,6);mc.closePath();mc.fill();mc.stroke();mc.restore()}
-onkeydown=e=>{keys[e.code]=1;if(e.code=='Space')jmp=1};onkeyup=e=>keys[e.code]=0;onblur=()=>keys={};$('j').onpointerdown=()=>jmp=1;
+onkeydown=e=>{keys[e.code]=1;if(e.code=='Space'&&!e.repeat){jmp=1;tone(220,420,0,.18,.12)}};onkeyup=e=>keys[e.code]=0;onblur=()=>keys={};$('j').onpointerdown=()=>{jmp=1;tone(220,420,0,.18,.12)};
 C.onpointerdown=e=>{if(e.pointerType=='mouse'&&C.requestPointerLock){try{const p=C.requestPointerLock();p&&p.catch(()=>{})}catch(_){}}C.setPointerCapture(e.pointerId);const p={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};e.pointerType=='touch'&&e.clientX<innerWidth/2?mv=p:lk=p};
 C.onpointermove=e=>{if(document.pointerLockElement==C){lx+=e.movementX*.0025;ly-=e.movementY*.0022;return}if(mv&&e.pointerId==mv.id){mv.dx=e.clientX-mv.x;mv.dy=e.clientY-mv.y}if(lk&&e.pointerId==lk.id){lx+=(e.clientX-lk.x)*.006;ly-=(e.clientY-lk.y)*.004;lk.x=e.clientX;lk.y=e.clientY}};
 C.onpointerup=C.onpointercancel=e=>{if(mv&&mv.id==e.pointerId)mv=null;if(lk&&lk.id==e.pointerId)lk=null};
@@ -50,6 +58,9 @@ if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1
 $('s').textContent='Checkpoint '+found+' of 7\nHeight '+Math.round(o[25])+' m · Walked '+Math.round(o[26])+' m\nStamina '+Math.round(o[24]*100)+'%';$('b').style.width=o[24]*100+'%';
 if(found<7){$('a').style.transform=`rotate(${bear}rad)`;$('d').textContent=Math.round(dist)+' m to the next flag'}else if(!done){done=1;$('d').textContent='Summit reached! Time: '+Math.round(T)+' s';$('a').textContent=''}
 if(T>12)$('t').textContent='';
+const n=Math.floor(o[26]/1.7);if(n!=stepN){stepN=n;crunch()}
+if(found>flags){flags=found;[523,659,784,1047].forEach((h,i)=>tone(h,h,i*.12,.45,.18))}
+if(Math.random()<dt*.25){const h=2200+Math.random()*1400;for(let i=0;i<3;i++)tone(h,h*1.35,i*.11,.08,.035)}
 g.clear(16640);g.uniformMatrix4fv(uM,false,o.subarray(8,24));g.uniform1f(uT,T);g.uniform3f(uE,ex,ey,ez);
 g.vertexAttrib4f(2,0,0,0,1);g.uniform1f(uW,0);g.uniform1f(uK,1);g.bindVertexArray(tv);g.drawElements(4,ix.length,5123,0);
 meshes.forEach((m,i)=>{g.uniform1f(uK,0);g.uniform1f(uW,i<2?1:i==3?4:0);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});
