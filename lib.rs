@@ -87,10 +87,11 @@ impl Game {
         for v in &mut self.inst[..4] { v.clear(); }
         self.trees.clear();
         for i in 0..60 { for j in 0..60 {
-            let (x, z) = (cx - 84.0 + i as f32 * 2.8, cz - 84.0 + j as f32 * 2.8);
-            let q = rnd(x, z, 1);
-            let (a, b) = (x + rnd(x, z, 2) * 2.6, z + rnd(x, z, 3) * 2.6);
-            let (y, s) = (height(a, b), 0.7 + rnd(x, z, 4) * 0.8);
+            let (gi, gj) = (((cx - 84.0) / 2.8).ceil() + i as f32, ((cz - 84.0) / 2.8).ceil() + j as f32);
+            let (x, z) = (gi * 2.8, gj * 2.8);
+            let q = rnd(gi, gj, 1);
+            let (a, b) = (x + rnd(gi, gj, 2) * 2.6, z + rnd(gi, gj, 3) * 2.6);
+            let (y, s) = (height(a, b), 0.7 + rnd(gi, gj, 4) * 0.8);
             if y < 9.0 || y > 40.0 { continue; }
             if q < 0.68 && y < 32.0 {
                 let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
@@ -99,9 +100,9 @@ impl Game {
             } else if q > 0.93 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
             if (x - cx).abs() < 36.0 && (z - cz).abs() < 36.0 {
                 for k in 0..4 {
-                    let (a, b) = (x + rnd(x, z, 5 + k) * 4.0, z + rnd(x, z, 9 + k) * 4.0);
+                    let (a, b) = (x + rnd(gi, gj, 5 + k) * 4.0, z + rnd(gi, gj, 9 + k) * 4.0);
                     let y = height(a, b);
-                    if y > 9.0 && y < 32.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(x, z, 13 + k) * 0.7]); }
+                    if y > 9.0 && y < 32.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(gi, gj, 13 + k) * 0.7]); }
                 }
             }
         } }
