@@ -1,0 +1,26 @@
+# AdvenRoam
+
+A small 3D mountain adventure that runs in the browser. Roam among pine and leafy trees, rocks, grass and lakes, and find seven lost lanterns. An arrow points to the nearest one.
+
+## Controls
+
+| Action | Phone | Computer |
+| --- | --- | --- |
+| Walk | Drag on the left side | W A S D or ↑ ↓ |
+| Look | Drag on the right side | Mouse drag or ← → |
+| Run | Push the drag further | Shift |
+| Jump | Jump button | Space |
+
+## How it works
+
+- `lib.rs`: Rust source for the terrain, scenery, movement, collisions, lanterns and camera, compiled to WebAssembly.
+- `index.html`: the playable page. JavaScript reads the controls and draws with WebGL2.
+
+## Build the WebAssembly
+
+```sh
+rustup target add wasm32-unknown-unknown
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=3 -C lto -C panic=abort -C strip=symbols -o game.wasm lib.rs
+```
+
+The Rust version of `index.html` carries this binary inside it as Base64 text.
