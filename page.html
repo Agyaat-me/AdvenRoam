@@ -11,14 +11,14 @@
 const W_=(await WebAssembly.instantiate(Uint8Array.from(atob("__WASM__"),c=>c.charCodeAt(0)))).instance.exports;
 const C=document.querySelector('canvas'),g=C.getContext('webgl2',{antialias:true}),$=i=>document.getElementById(i);
 const P=g.createProgram();for(const[t,s]of[[35633,`#version 300 es
-layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;uniform mat4 M;uniform float T,W;out vec3 v,k;
-void main(){v=p*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;k=c;gl_Position=M*vec4(v,1);}`],[35632,`#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;uniform mat4 M;uniform float T,W,R;out vec3 v,k;
+void main(){vec3 q=p;q.xz=mat2(cos(R),sin(R),-sin(R),cos(R))*p.xz;v=q*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;k=c;gl_Position=M*vec4(v,1);}`],[35632,`#version 300 es
 precision highp float;in vec3 v,k;uniform vec3 E;uniform float K,T;out vec4 f;
 void main(){vec3 n=normalize(cross(dFdx(v),dFdy(v))),c=k;
 if(K==1.){float s=fract(sin(dot(floor(v.xz*2.),vec2(12.9,78.2)))*437.5);float w=sin(v.x*.13+sin(v.z*.09)*2.)*sin(v.z*.17);c=mix(vec3(.16,.27,.09),vec3(.31,.36,.14),s*.5+.25+w*.25);c=mix(c,vec3(.34,.25,.15),smoothstep(.2,.8,w));if(v.y<9.)c=vec3(.66,.58,.4);if(n.y<.72||v.y>30.)c=vec3(.43,.4,.37)+s*.05;if(v.y>36.&&n.y>.55)c=vec3(.93,.95,.98);}
 vec3 l=mix(vec3(.2,.2,.16),vec3(.42,.5,.62),n.y*.5+.5)+vec3(1.05,.9,.68)*abs(dot(n,normalize(vec3(.5,.7,.3))))*.75;if(K==2.){c=vec3(.14,.38,.5)+.04*sin(v.x*1.7+T)*sin(v.z*1.3+T);l=vec3(1);}
 f=vec4(mix(c*l,vec3(.61,.77,.87),1.-exp(-pow(length(v-E)*.019,2.))),K==2.?.8:1.);}`]]){const S=g.createShader(t);g.shaderSource(S,s);g.compileShader(S);g.attachShader(P,S)}
-g.linkProgram(P);g.useProgram(P);const U=n=>g.getUniformLocation(P,n),[uM,uT,uW,uE,uK]=['M','T','W','E','K'].map(U);
+g.linkProgram(P);g.useProgram(P);const U=n=>g.getUniformLocation(P,n),[uM,uT,uW,uE,uK,uR]=['M','T','W','E','K','R'].map(U);
 const buf=(d,t=34962)=>{const b=g.createBuffer();g.bindBuffer(t,b);g.bufferData(t,d,35044);return b},att=(i,n,st,off)=>{g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,5126,false,st,off)};
 let keys={},mv=null,lk=null,jmp=0,lx=0,ly=0,last=0,done=0;
 const view=k=>new Float32Array(W_.memory.buffer,W_.ptr(k),W_.len(k));
@@ -49,12 +49,31 @@ C.onpointerdown=e=>{if(e.pointerType=='mouse'&&C.requestPointerLock){try{const p
 C.onpointermove=e=>{if(document.pointerLockElement==C){lx+=e.movementX*.0025;ly-=e.movementY*.0022;return}if(mv&&e.pointerId==mv.id){mv.dx=e.clientX-mv.x;mv.dy=e.clientY-mv.y}if(lk&&e.pointerId==lk.id){lx+=(e.clientX-lk.x)*.006;ly-=(e.clientY-lk.y)*.004;lk.x=e.clientX;lk.y=e.clientY}};
 C.onpointerup=C.onpointercancel=e=>{if(mv&&mv.id==e.pointerId)mv=null;if(lk&&lk.id==e.pointerId)lk=null};
 g.enable(2929);g.enable(3042);g.blendFunc(770,771);g.clearColor(.61,.77,.87,1);
+function box(a,x,y,z,w,h,d,c){const p=i=>[x+(i&1?w:-w)/2,y+(i&2?h:-h)/2,z+(i&4?d:-d)/2];for(const q of[[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]])for(const i of[0,1,2,0,2,3])a.push(...p(q[i]),...c)}
+function solid(a){const v=g.createVertexArray();g.bindVertexArray(v);buf(new Float32Array(a));att(0,3,24,0);att(1,3,24,12);return{v,n:a.length/6}}
+const tan=[.55,.34,.17],dark=[.25,.16,.09],horn=[.85,.78,.6];let a=[];
+box(a,0,1,0,1.3,.6,.5,tan);box(a,.7,1.4,0,.3,.7,.26,tan);box(a,.95,1.8,0,.55,.32,.3,tan);box(a,-.7,1.15,0,.14,.25,.2,horn);
+for(const x of[-.5,.5])for(const z of[-.18,.18])box(a,x,.36,z,.14,.72,.12,dark);
+for(const z of[-.15,.15]){box(a,.85,2.15,z,.07,.45,.07,horn);box(a,1,2.3,z*1.8,.35,.07,.07,horn)}
+const deer=solid(a);
+const wing=h=>{const a=[],c=[.08,.08,.1];box(a,0,0,0,.6,.14,.14,c);for(const z of[-1,1])a.push(.2,0,0,...c,-.2,0,0,...c,-.1,h,z*.75,...c);return solid(a)},birds=[wing(.35),wing(-.25)];
+let land,herd,bx,bz;
+const H=(x,z)=>{const i=Math.max(0,Math.min(127.9,(x-land[0])/1.5)),j=Math.max(0,Math.min(127.9,(z-land[2])/1.5)),I=i|0,J=j|0,u=i-I,w=j-J,h=(p,q)=>land[(q*129+p)*3+1];return(h(I,J)*(1-u)+h(I+1,J)*u)*(1-w)+(h(I,J+1)*(1-u)+h(I+1,J+1)*u)*w};
+function spawn(d,ex,ez,r,A){d.x=ex+Math.cos(A)*r;d.z=ez+Math.sin(A)*r;d.h=Math.random()*6.28}
+function wildlife(dt,ex,ey,ez,T){if(!herd){herd=[...Array(8)].map((_,i)=>{const d={};spawn(d,ex,ez,9+i*3,-1.57+(i%3-1)*.45);return d});bx=ex;bz=ez}
+for(const d of herd){const px=d.x-ex,pz=d.z-ez,far=Math.hypot(px,pz);if(far>60)spawn(d,ex,ez,25+Math.random()*20,Math.random()*6.28);
+const flee=far<7;if(flee)d.h=Math.atan2(pz,px);else if(Math.random()<dt*.3)d.h+=Math.random()*2-1;
+const sp=(flee?5:.7)*dt,x=d.x+Math.cos(d.h)*sp,z=d.z+Math.sin(d.h)*sp,y=H(x,z);if(y<9||Math.abs(y-H(d.x,d.z))>sp*1.5)d.h+=2.5;else{d.x=x;d.z=z}
+g.uniform1f(uR,d.h);g.vertexAttrib4f(2,d.x,Math.max(H(d.x,d.z),7),d.z,1.1);g.bindVertexArray(deer.v);g.drawArrays(4,0,deer.n)}
+bx+=(ex-bx)*dt*.3;bz+=(ez-bz)*dt*.3;
+for(let i=0;i<14;i++){const r=9+i%5*4,A=T*(.25+i%3*.06)+i*1.9,m=birds[Math.sin(T*9+i*2)>0?0:1];g.uniform1f(uR,A+1.57);g.vertexAttrib4f(2,bx+Math.cos(A)*r,ey+5+i%4*2,bz+Math.sin(A)*r,1.3);g.bindVertexArray(m.v);g.drawArrays(4,0,m.n)}
+g.uniform1f(uR,0)}
 function frame(now){const dt=last?Math.min((now-last)/1000,.05):0;last=now;
 const k=c=>keys[c]?1:0;let f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),s=k('KeyD')-k('KeyA'),run=k('ShiftLeft');lx+=(k('ArrowRight')-k('ArrowLeft'))*dt*2;
 if(mv){f=-mv.dy/50;s=mv.dx/50;if(Math.hypot(f,s)>1.5)run=1}
 W_.update(dt,f,s,run,jmp,lx,ly,size());jmp=lx=ly=0;
 const o=view(0),[ex,ey,ez,T,found,dist,bear,rebuilt]=o;
-if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3].forEach(inst);paint(view(1))}inst(4);map(ex,ez,Math.atan2(o[16],o[8]));
+if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3].forEach(inst);land=view(1).slice();paint(land)}inst(4);map(ex,ez,Math.atan2(o[16],o[8]));
 $('s').textContent='Checkpoint '+found+' of 7\nHeight '+Math.round(o[25])+' m · Walked '+Math.round(o[26])+' m\nStamina '+Math.round(o[24]*100)+'%';$('b').style.width=o[24]*100+'%';
 if(found<7){$('a').style.transform=`rotate(${bear}rad)`;$('d').textContent=Math.round(dist)+' m to the next flag'}else if(!done){done=1;$('d').textContent='Summit reached! Time: '+Math.round(T)+' s';$('a').textContent=''}
 if(T>12)$('t').textContent='';
@@ -64,7 +83,8 @@ if(Math.random()<dt*.25){const h=2200+Math.random()*1400;for(let i=0;i<3;i++)ton
 g.clear(16640);g.uniformMatrix4fv(uM,false,o.subarray(8,24));g.uniform1f(uT,T);g.uniform3f(uE,ex,ey,ez);
 g.vertexAttrib4f(2,0,0,0,1);g.uniform1f(uW,0);g.uniform1f(uK,1);g.bindVertexArray(tv);g.drawElements(4,ix.length,5123,0);
 meshes.forEach((m,i)=>{g.uniform1f(uK,0);g.uniform1f(uW,i<2?1:i==3?4:0);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});
-g.uniform1f(uW,0);g.uniform1f(uK,2);g.bindVertexArray(wv);g.vertexAttrib4f(2,ex,0,ez,1);g.drawArrays(5,0,4);
+g.uniform1f(uW,0);g.uniform1f(uK,0);wildlife(dt,ex,ey,ez,T);
+g.uniform1f(uK,2);g.bindVertexArray(wv);g.vertexAttrib4f(2,ex,0,ez,1);g.drawArrays(5,0,4);
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)})().catch(e=>document.getElementById('t').textContent='This browser could not start the game: '+e.message);
 </script>
