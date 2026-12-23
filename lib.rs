@@ -38,8 +38,8 @@ fn blob(a: &mut Vec<f32>, o: V, r: f32, c: V) {
 fn meshes() -> [Vec<f32>; 5] {
     let mut m: [Vec<f32>; 5] = Default::default();
     let bark = [0.34, 0.23, 0.14];
-    cone(&mut m[0], 0.0, 0.3, 2.0, bark, 6, 0.18);
-    for (y, r, t) in [(1.1, 1.7, 3.2), (2.1, 1.35, 4.2), (3.1, 1.0, 5.2)] { cone(&mut m[0], y, r, t, [0.09, 0.3, 0.17], 7, 0.0); }
+    cone(&mut m[0], 0.0, 0.26, 3.4, bark, 6, 0.1);
+    for k in 0..6 { let f = k as f32; cone(&mut m[0], 1.0 + f * 0.75, 1.55 - f * 0.21, 2.5 + f * 0.8, [0.06 + f * 0.012, 0.22 + f * 0.022, 0.12], 9, 0.0); }
     cone(&mut m[1], 0.0, 0.28, 2.2, bark, 6, 0.15);
     for (i, b) in [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9]].iter().enumerate() {
         blob(&mut m[1], [b[0], b[1], b[2]], b[3], [0.25 + i as f32 * 0.03, 0.45, 0.13]);
@@ -49,30 +49,34 @@ fn meshes() -> [Vec<f32>; 5] {
         let (x, z) = ((i as f32 * 2.4).cos() * 0.3, (i as f32 * 2.4).sin() * 0.3);
         tri(&mut m[3], [0.4, 0.58, 0.2], [[x - 0.06, 0.0, z], [x + 0.06, 0.0, z], [x * 1.6, 0.5, z * 1.6]]);
     }
-    blob(&mut m[4], [0.0; 3], 0.5, [1.0, 0.75, 0.25]);
-    cone(&mut m[4], 0.6, 0.12, 40.0, [1.0, 0.85, 0.45], 4, 0.04);
+    cone(&mut m[4], 0.0, 0.07, 3.0, [0.4, 0.3, 0.2], 5, 0.05);
+    tri(&mut m[4], [0.9, 0.16, 0.1], [[0.0, 3.0, 0.0], [1.2, 2.65, 0.0], [0.0, 2.3, 0.0]]);
     m
 }
 
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
-    lamps: Vec<Option<(f32, f32)>>, trees: Vec<V>,
+    route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
     mesh: [Vec<f32>; 5], inst: [Vec<f32>; 5], land: Vec<f32>, out: [f32; 32],
 }
 impl Game {
     fn new() -> Game {
         let mut x = 0.0;
         while height(x, 0.0) < 11.0 || height(x, 0.0) > 24.0 { x += 3.0; }
-        let lamps = (0..7).map(|i| {
-            let a = i as f32 * 2.4;
-            let mut r = 35.0 + i as f32 * 22.0;
-            loop {
-                let q = (x + a.cos() * r, a.sin() * r);
-                if height(q.0, q.1) >= 10.0 { break Some(q); }
-                r += 2.0;
+        let mut route = vec![(x, 0.0)];
+        for _ in 0..7 {
+            let p = route[route.len() - 1];
+            let (mut best, mut hi) = ((p.0 + 45.0, p.1), -1.0);
+            for k in 0..24 {
+                let a = k as f32 * 0.2618;
+                let q = (p.0 + a.cos() * 45.0, p.1 + a.sin() * 45.0);
+                let h = height(q.0, q.1);
+                if h > hi && route.iter().all(|r| (r.0 - q.0).hypot(r.1 - q.1) > 38.0) { best = q; hi = h; }
             }
-        }).collect();
-        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, lamps,
+            route.push(best);
+        }
+        route.remove(0);
+        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, route, next: 0, stamina: 1.0, walked: 0.0,
             trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32] }
     }
     fn build(&mut self, cx: f32, cz: f32) {
@@ -82,22 +86,22 @@ impl Game {
         }
         for v in &mut self.inst[..4] { v.clear(); }
         self.trees.clear();
-        for i in 0..42 { for j in 0..42 {
-            let (x, z) = (cx - 84.0 + i as f32 * 4.0, cz - 84.0 + j as f32 * 4.0);
+        for i in 0..60 { for j in 0..60 {
+            let (x, z) = (cx - 84.0 + i as f32 * 2.8, cz - 84.0 + j as f32 * 2.8);
             let q = rnd(x, z, 1);
-            let (a, b) = (x + rnd(x, z, 2) * 3.5, z + rnd(x, z, 3) * 3.5);
+            let (a, b) = (x + rnd(x, z, 2) * 2.6, z + rnd(x, z, 3) * 2.6);
             let (y, s) = (height(a, b), 0.7 + rnd(x, z, 4) * 0.8);
-            if y < 9.0 || y > 31.0 { continue; }
-            if q < 0.3 {
-                let k = if y < 17.0 && q < 0.12 { 1 } else { 0 };
+            if y < 9.0 || y > 40.0 { continue; }
+            if q < 0.68 && y < 32.0 {
+                let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
                 self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]);
-                self.trees.push([a, b, 0.4 * s]);
-            } else if q < 0.36 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
-            if (x - cx).abs() < 44.0 && (z - cz).abs() < 44.0 {
+                self.trees.push([a, b, 0.22 * s]);
+            } else if q > 0.93 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
+            if (x - cx).abs() < 36.0 && (z - cz).abs() < 36.0 {
                 for k in 0..4 {
                     let (a, b) = (x + rnd(x, z, 5 + k) * 4.0, z + rnd(x, z, 9 + k) * 4.0);
                     let y = height(a, b);
-                    if y > 9.0 && y < 28.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(x, z, 13 + k) * 0.7]); }
+                    if y > 9.0 && y < 32.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(x, z, 13 + k) * 0.7]); }
                 }
             }
         } }
@@ -106,10 +110,21 @@ impl Game {
         self.t += dt;
         self.yaw += lx;
         self.pit = (self.pit + ly).clamp(-1.0, 1.0);
-        let step = if run { 11.0 } else { 6.0 } * dt / (f * f + s * s).sqrt().max(1.0);
+        let moving = f != 0.0 || s != 0.0;
+        let run = run && moving && self.stamina > 0.15;
+        let tired = if self.stamina < 0.15 { 0.55 } else { 1.0 };
+        let step = if run { 7.5 } else { 4.0 } * tired * dt / (f * f + s * s).sqrt().max(1.0);
         let (sy, cy) = self.yaw.sin_cos();
         let mut x = self.p[0] + (sy * f + cy * s) * step;
         let mut z = self.p[2] + (-cy * f + sy * s) * step;
+        let (ox, oz) = (self.p[0], self.p[2]);
+        let len = (x - ox).hypot(z - oz);
+        let grade = if len > 1e-4 { (height(x, z) - height(ox, oz)) / len } else { 0.0 };
+        let k = if grade > 1.5 { 0.0 } else { 1.0 / (1.0 + grade.max(0.0) * 1.3) };
+        x = ox + (x - ox) * k;
+        z = oz + (z - oz) * k;
+        let cost = if moving { grade.max(0.0) * 0.07 + if run { 0.09 } else { 0.004 } } else { -0.12 };
+        self.stamina = (self.stamina - cost * dt).clamp(0.0, 1.0);
         for t in &self.trees {
             let d = (x - t[0]).hypot(z - t[1]);
             if d < t[2] && d > 0.0 { x = t[0] + (x - t[0]) / d * t[2]; z = t[1] + (z - t[1]) / d * t[2]; }
@@ -120,20 +135,22 @@ impl Game {
         let mut y = self.p[1] + self.vy * dt;
         if y < ground { y = ground; self.vy = 0.0; }
         self.p = [x, y, z];
+        self.walked += (x - ox).hypot(z - oz);
         let c = ((x / 12.0).round() * 12.0, (z / 12.0).round() * 12.0);
         let rebuilt = self.center != Some(c);
         if rebuilt { self.center = Some(c); self.build(c.0, c.1); }
-        let (mut found, mut best, mut bearing) = (0, 1e9f32, 0.0);
         self.inst[4].clear();
-        for (i, l) in self.lamps.iter_mut().enumerate() {
-            if let Some(q) = *l {
-                let d = (q.0 - x).hypot(q.1 - z);
-                if d < 2.0 { *l = None; found += 1; continue; }
-                if d < best { best = d; bearing = (q.0 - x).atan2(z - q.1) - self.yaw; }
-                self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1) + 1.3 + (self.t * 2.0 + i as f32).sin() * 0.25, q.1, 1.0]);
-            } else { found += 1; }
+        let (mut best, mut bearing) = (0.0, 0.0);
+        if let Some(&q) = self.route.get(self.next) {
+            best = (q.0 - x).hypot(q.1 - z);
+            bearing = (q.0 - x).atan2(z - q.1) - self.yaw;
+            if best < 3.0 { self.next += 1; self.stamina = 1.0; }
+            self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1), q.1, 1.6]);
         }
-        let e = [x, y + 1.7, z];
+        let found = self.next;
+        let bob = if moving { (self.walked * 3.2).sin() * 0.06 } else { 0.0 };
+        self.out[24..27].copy_from_slice(&[self.stamina, y - 7.0, self.walked]);
+        let e = [x, y + 1.7 + bob, z];
         let (sp, cp) = self.pit.sin_cos();
         let r = [cy, 0.0, sy];
         let fw = [sy * cp, sp, -cy * cp];
