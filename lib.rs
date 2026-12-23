@@ -1,0 +1,157 @@
+#![allow(static_mut_refs)]
+const N: usize = 129;
+fn hash(x: i32, z: i32) -> f32 {
+    let n = x.wrapping_mul(374761393).wrapping_add(z.wrapping_mul(668265263));
+    let n = (n ^ ((n as u32 >> 13) as i32)).wrapping_mul(1274126177);
+    ((n as u32 >> 16) & 1023) as f32 / 1023.0
+}
+fn noise(x: f32, z: f32) -> f32 {
+    let (i, j) = (x.floor() as i32, z.floor() as i32);
+    let s = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (u, v) = (s(x - x.floor()), s(z - z.floor()));
+    let row = |j| hash(i, j) + (hash(i + 1, j) - hash(i, j)) * u;
+    row(j) + (row(j + 1) - row(j)) * v
+}
+fn height(x: f32, z: f32) -> f32 {
+    let m = noise(x / 70.0, z / 70.0);
+    m * m * 48.0 + noise(x / 18.0, z / 18.0) * 8.0 + noise(x / 5.0, z / 5.0) * 1.3
+}
+fn rnd(x: f32, z: f32, k: i32) -> f32 { hash((x as i32).wrapping_add(k * 7919), (z as i32).wrapping_sub(k * 104729)) }
+
+type V = [f32; 3];
+fn tri(a: &mut Vec<f32>, c: V, p: [V; 3]) { for q in p { a.extend_from_slice(&q); a.extend_from_slice(&c); } }
+fn cone(a: &mut Vec<f32>, y: f32, r: f32, t: f32, c: V, n: usize, r2: f32) {
+    for i in 0..n {
+        let p = |j: usize, r: f32, y: f32| { let q = j as f32 / n as f32 * 6.2832; [q.cos() * r, y, q.sin() * r] };
+        let s = c.map(|v| v * (0.9 + (i % 3) as f32 * 0.08));
+        tri(a, s, [p(i, r, y), p(i + 1, r, y), p(i + 1, r2, t)]);
+        if r2 > 0.0 { tri(a, s, [p(i, r, y), p(i + 1, r2, t), p(i, r2, t)]); }
+    }
+}
+fn blob(a: &mut Vec<f32>, o: V, r: f32, c: V) {
+    let ring = [[r, 0.0, 0.0], [0.0, 0.0, r], [-r, 0.0, 0.0], [0.0, 0.0, -r]];
+    let add = |p: V| [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+    for i in 0..4 { for s in [1.0, -1.0] {
+        tri(a, c.map(|v| v * (0.9 + i as f32 * 0.06)), [add(ring[i]), add(ring[(i + 1) % 4]), add([0.0, r * s * 0.85, 0.0])]);
+    } }
+}
+fn meshes() -> [Vec<f32>; 5] {
+    let mut m: [Vec<f32>; 5] = Default::default();
+    let bark = [0.34, 0.23, 0.14];
+    cone(&mut m[0], 0.0, 0.3, 2.0, bark, 6, 0.18);
+    for (y, r, t) in [(1.1, 1.7, 3.2), (2.1, 1.35, 4.2), (3.1, 1.0, 5.2)] { cone(&mut m[0], y, r, t, [0.09, 0.3, 0.17], 7, 0.0); }
+    cone(&mut m[1], 0.0, 0.28, 2.2, bark, 6, 0.15);
+    for (i, b) in [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9]].iter().enumerate() {
+        blob(&mut m[1], [b[0], b[1], b[2]], b[3], [0.25 + i as f32 * 0.03, 0.45, 0.13]);
+    }
+    blob(&mut m[2], [0.0, 0.2, 0.0], 0.8, [0.48, 0.46, 0.43]);
+    for i in 0..5 {
+        let (x, z) = ((i as f32 * 2.4).cos() * 0.3, (i as f32 * 2.4).sin() * 0.3);
+        tri(&mut m[3], [0.4, 0.58, 0.2], [[x - 0.06, 0.0, z], [x + 0.06, 0.0, z], [x * 1.6, 0.5, z * 1.6]]);
+    }
+    blob(&mut m[4], [0.0; 3], 0.5, [1.0, 0.75, 0.25]);
+    cone(&mut m[4], 0.6, 0.12, 40.0, [1.0, 0.85, 0.45], 4, 0.04);
+    m
+}
+
+struct Game {
+    p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
+    lamps: Vec<Option<(f32, f32)>>, trees: Vec<V>,
+    mesh: [Vec<f32>; 5], inst: [Vec<f32>; 5], land: Vec<f32>, out: [f32; 32],
+}
+impl Game {
+    fn new() -> Game {
+        let mut x = 0.0;
+        while height(x, 0.0) < 11.0 || height(x, 0.0) > 24.0 { x += 3.0; }
+        let lamps = (0..7).map(|i| {
+            let a = i as f32 * 2.4;
+            let mut r = 35.0 + i as f32 * 22.0;
+            loop {
+                let q = (x + a.cos() * r, a.sin() * r);
+                if height(q.0, q.1) >= 10.0 { break Some(q); }
+                r += 2.0;
+            }
+        }).collect();
+        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, lamps,
+            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32] }
+    }
+    fn build(&mut self, cx: f32, cz: f32) {
+        for (i, v) in self.land.chunks_mut(3).enumerate() {
+            let (x, z) = (cx - 96.0 + (i % N) as f32 * 1.5, cz - 96.0 + (i / N) as f32 * 1.5);
+            v.copy_from_slice(&[x, height(x, z), z]);
+        }
+        for v in &mut self.inst[..4] { v.clear(); }
+        self.trees.clear();
+        for i in 0..42 { for j in 0..42 {
+            let (x, z) = (cx - 84.0 + i as f32 * 4.0, cz - 84.0 + j as f32 * 4.0);
+            let q = rnd(x, z, 1);
+            let (a, b) = (x + rnd(x, z, 2) * 3.5, z + rnd(x, z, 3) * 3.5);
+            let (y, s) = (height(a, b), 0.7 + rnd(x, z, 4) * 0.8);
+            if y < 9.0 || y > 31.0 { continue; }
+            if q < 0.3 {
+                let k = if y < 17.0 && q < 0.12 { 1 } else { 0 };
+                self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]);
+                self.trees.push([a, b, 0.4 * s]);
+            } else if q < 0.36 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
+            if (x - cx).abs() < 44.0 && (z - cz).abs() < 44.0 {
+                for k in 0..4 {
+                    let (a, b) = (x + rnd(x, z, 5 + k) * 4.0, z + rnd(x, z, 9 + k) * 4.0);
+                    let y = height(a, b);
+                    if y > 9.0 && y < 28.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(x, z, 13 + k) * 0.7]); }
+                }
+            }
+        } }
+    }
+    fn update(&mut self, dt: f32, f: f32, s: f32, run: bool, jump: bool, lx: f32, ly: f32, aspect: f32) {
+        self.t += dt;
+        self.yaw += lx;
+        self.pit = (self.pit + ly).clamp(-1.0, 1.0);
+        let step = if run { 11.0 } else { 6.0 } * dt / (f * f + s * s).sqrt().max(1.0);
+        let (sy, cy) = self.yaw.sin_cos();
+        let mut x = self.p[0] + (sy * f + cy * s) * step;
+        let mut z = self.p[2] + (-cy * f + sy * s) * step;
+        for t in &self.trees {
+            let d = (x - t[0]).hypot(z - t[1]);
+            if d < t[2] && d > 0.0 { x = t[0] + (x - t[0]) / d * t[2]; z = t[1] + (z - t[1]) / d * t[2]; }
+        }
+        let ground = height(x, z).max(7.0);
+        if jump && self.p[1] <= ground + 0.1 { self.vy = 7.0; }
+        self.vy -= 18.0 * dt;
+        let mut y = self.p[1] + self.vy * dt;
+        if y < ground { y = ground; self.vy = 0.0; }
+        self.p = [x, y, z];
+        let c = ((x / 12.0).round() * 12.0, (z / 12.0).round() * 12.0);
+        let rebuilt = self.center != Some(c);
+        if rebuilt { self.center = Some(c); self.build(c.0, c.1); }
+        let (mut found, mut best, mut bearing) = (0, 1e9f32, 0.0);
+        self.inst[4].clear();
+        for (i, l) in self.lamps.iter_mut().enumerate() {
+            if let Some(q) = *l {
+                let d = (q.0 - x).hypot(q.1 - z);
+                if d < 2.0 { *l = None; found += 1; continue; }
+                if d < best { best = d; bearing = (q.0 - x).atan2(z - q.1) - self.yaw; }
+                self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1) + 1.3 + (self.t * 2.0 + i as f32).sin() * 0.25, q.1, 1.0]);
+            } else { found += 1; }
+        }
+        let e = [x, y + 1.7, z];
+        let (sp, cp) = self.pit.sin_cos();
+        let r = [cy, 0.0, sy];
+        let fw = [sy * cp, sp, -cy * cp];
+        let up = [-sy * sp, cp, cy * sp];
+        let dot = |v: V| v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
+        let fy = 1.5 * (aspect * 1.5).min(1.0);
+        let fx = fy / aspect;
+        let o = &mut self.out;
+        o[..8].copy_from_slice(&[e[0], e[1], e[2], self.t, found as f32, best, bearing, if rebuilt { 1.0 } else { 0.0 }]);
+        for i in 0..3 { o[8 + i * 4..12 + i * 4].copy_from_slice(&[r[i] * fx, up[i] * fy, fw[i] * 1.001, fw[i]]); }
+        o[20..24].copy_from_slice(&[-dot(r) * fx, -dot(up) * fy, -dot(fw) * 1.001 - 0.4, -dot(fw)]);
+    }
+}
+static mut G: Option<Game> = None;
+fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
+#[no_mangle]
+pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
+#[no_mangle]
+pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=6 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 7].as_ptr() } }
+#[no_mangle]
+pub extern "C" fn len(k: usize) -> usize { let g = game(); match k { 0 => g.out.len(), 1 => g.land.len(), 2..=6 => g.mesh[k - 2].len(), _ => g.inst[k - 7].len() } }
