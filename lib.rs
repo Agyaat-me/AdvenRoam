@@ -56,7 +56,7 @@ fn meshes() -> [Vec<f32>; 5] {
 
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
-    route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
+    start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
     mesh: [Vec<f32>; 5], inst: [Vec<f32>; 5], land: Vec<f32>, out: [f32; 32],
 }
 impl Game {
@@ -75,8 +75,8 @@ impl Game {
             }
             route.push(best);
         }
-        route.remove(0);
-        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, route, next: 0, stamina: 1.0, walked: 0.0,
+        let start = route.remove(0);
+        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
             trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32] }
     }
     fn build(&mut self, cx: f32, cz: f32) {
@@ -88,6 +88,23 @@ impl Game {
         self.trees.clear();
         let route = &self.route;
         let near = |a: f32, b: f32| route.iter().any(|r| (r.0 - a).hypot(r.1 - b) < 7.0);
+        let pts: Vec<(f32, f32)> = std::iter::once(self.start).chain(self.route.iter().copied()).collect();
+        let path = |a: f32, b: f32, width: f32| pts.windows(2).any(|w| {
+            let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let t = (((a - w[0].0) * dx + (b - w[0].1) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
+            (a - w[0].0 - dx * t).hypot(b - w[0].1 - dz * t) < width
+        });
+        for w in pts.windows(2) {
+            let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let len = dx.hypot(dz);
+            for i in 0..(len / 1.4) as i32 {
+                let t = i as f32 * 1.4 / len;
+                for side in [-1.6, 1.6] {
+                    let (a, b) = (w[0].0 + dx * t - dz / len * side, w[0].1 + dz * t + dx / len * side);
+                    if (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 { self.inst[2].extend_from_slice(&[a, height(a, b) - 0.02, b, 0.24]); }
+                }
+            }
+        }
         for i in 0..60 { for j in 0..60 {
             let (gi, gj) = (((cx - 84.0) / 2.8).ceil() + i as f32, ((cz - 84.0) / 2.8).ceil() + j as f32);
             let (x, z) = (gi * 2.8, gj * 2.8);
@@ -95,7 +112,7 @@ impl Game {
             let (a, b) = (x + rnd(gi, gj, 2) * 2.6, z + rnd(gi, gj, 3) * 2.6);
             let (y, s) = (height(a, b), 0.7 + rnd(gi, gj, 4) * 0.8);
             if y < 9.0 || y > 40.0 { continue; }
-            if near(a, b) {
+            if near(a, b) || path(a, b, 3.2) {
             } else if q < 0.68 && y < 32.0 {
                 let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
                 self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]);
@@ -105,7 +122,7 @@ impl Game {
                 for k in 0..4 {
                     let (a, b) = (x + rnd(gi, gj, 5 + k) * 4.0, z + rnd(gi, gj, 9 + k) * 4.0);
                     let y = height(a, b);
-                    if y > 9.0 && y < 32.0 { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(gi, gj, 13 + k) * 0.7]); }
+                    if y > 9.0 && y < 32.0 && !path(a, b, 1.8) { self.inst[3].extend_from_slice(&[a, y - 0.05, b, 0.6 + rnd(gi, gj, 13 + k) * 0.7]); }
                 }
             }
         } }
