@@ -153,15 +153,18 @@ impl Game {
             let t = (((a - w[0].0) * dx + (b - w[0].1) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
             (a - w[0].0 - dx * t).hypot(b - w[0].1 - dz * t) < width
         });
-        for w in pts.windows(2) {
+        // a few loose pebbles, unevenly scattered along the dirt trail
+        for (n, w) in pts.windows(2).enumerate() {
             let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
             let len = dx.hypot(dz);
-            for i in 0..(len / 1.4) as i32 {
-                let t = i as f32 * 1.4 / len;
-                for side in [-1.6, 1.6] {
-                    let (a, b) = (w[0].0 + dx * t - dz / len * side, w[0].1 + dz * t + dx / len * side);
-                    if (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 { self.inst[2].extend_from_slice(&[a, height(a, b) - 0.02, b, 0.24]); }
-                }
+            for i in 0..(len / 0.9) as i32 {
+                let k = n as i32 * 101;
+                if h01(i, k + 1) > 0.3 { continue; }
+                let t = (i as f32 + h01(i, k + 2)) * 0.9 / len;
+                let side = (h01(i, k + 3) - 0.5) * 3.2;
+                let (a, b) = (w[0].0 + dx * t - dz / len * side, w[0].1 + dz * t + dx / len * side);
+                let y = height(a, b);
+                if y > 8.5 && (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 { self.inst[2].extend_from_slice(&[a, y - 0.03, b, 0.05 + 0.13 * h01(i, k + 4)]); }
             }
         }
         for i in 0..60 { for j in 0..60 {
@@ -194,7 +197,10 @@ impl Game {
         let moving = f != 0.0 || s != 0.0;
         let run = run && moving && self.stamina > 0.15;
         let tired = if self.stamina < 0.15 { 0.55 } else { 1.0 };
-        let step = if run { 7.5 } else { 4.0 } * tired * dt / (f * f + s * s).sqrt().max(1.0);
+        // wading is slow, and slower the deeper it gets (the water surface is at 8)
+        let depth = (8.0 - self.p[1]).clamp(0.0, 1.0);
+        let wade = if depth > 0.05 { 0.6 - 0.2 * depth } else { 1.0 };
+        let step = if run { 7.5 } else { 4.0 } * wade * tired * dt / (f * f + s * s).sqrt().max(1.0);
         let (sy, cy) = self.yaw.sin_cos();
         let mut x = self.p[0] + (sy * f + cy * s) * step;
         let mut z = self.p[2] + (-cy * f + sy * s) * step;
@@ -263,6 +269,16 @@ static mut G: Option<Game> = None;
 fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
 #[no_mangle]
 pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
+static mut TRAIL: [f32; 16] = [0.0; 16];
+/// Start and the seven checkpoints as x, z pairs.
+#[no_mangle]
+pub extern "C" fn trail() -> *const f32 {
+    let g = game();
+    unsafe {
+        for (i, p) in std::iter::once(g.start).chain(g.route.iter().copied()).enumerate() { TRAIL[i * 2] = p.0; TRAIL[i * 2 + 1] = p.1; }
+        TRAIL.as_ptr()
+    }
+}
 #[no_mangle]
 pub extern "C" fn set_view(third: i32) { game().third = third != 0 }
 #[no_mangle]

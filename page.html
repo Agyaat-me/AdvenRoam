@@ -19,11 +19,12 @@ const P=g.createProgram();for(const[t,s]of[[35633,`#version 300 es
 layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;layout(location=3)in vec3 q;uniform mat4 M;uniform float T,W,K,R;uniform vec2 L;uniform vec3 RT,UP,FW;out vec3 v,k,m;out float h;
 void main(){k=c;m=q;h=p.y;if(K==3.){v=FW+RT*p.x/dot(RT,RT)+UP*p.y/dot(UP,UP);gl_Position=vec4(p.xy,.9999,1);return;}
 vec3 j=p;vec2 b=vec2(j.x,j.y-L.y);j.xy=mat2(cos(L.x),sin(L.x),-sin(L.x),cos(L.x))*b+vec2(0,L.y);j.xz=mat2(cos(R),sin(R),-sin(R),cos(R))*j.xz;v=j*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;v.z+=sin(T*1.1+o.x)*.012*W*p.y*p.y*.3;gl_Position=M*vec4(v,1);}`],[35632,`#version 300 es
-precision highp float;in vec3 v,k,m;in float h;uniform vec3 E;uniform float K,T;out vec4 f;
+precision highp float;in vec3 v,k,m;in float h;uniform vec3 E;uniform float K,T;uniform vec2 P[8];out vec4 f;
 const vec3 S=normalize(vec3(.5,.55,.3)),H=vec3(.66,.77,.86);
 float r(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*437.5);}
 float N(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(r(i),r(i+vec2(1,0)),u.x),mix(r(i+vec2(0,1)),r(i+1.),u.x),u.y);}
 float B(vec2 p){return N(p)*.55+N(p*2.7)*.3+N(p*7.1)*.15;}
+float trail(vec2 p){float m=1e9;for(int i=0;i<7;i++){vec2 a=P[i],b=P[i+1]-a;m=min(m,length(p-a-b*clamp(dot(p-a,b)/dot(b,b),0.,1.)));}return m;}
 vec3 sky(vec3 d){float s=max(dot(d,S),0.),y=max(d.y,0.);vec3 c=mix(H,vec3(.22,.45,.78),pow(y,.55));
 vec2 p=d.xz/(y+.12)*1.6+T*.008;c=mix(c,vec3(.98,.97,.95),smoothstep(.5,.8,B(p)*.75+B(p*3.1)*.25)*smoothstep(0.,.18,y));
 return c+vec3(1,.85,.55)*(pow(s,700.)*2.+pow(s,8.)*.25);}
@@ -33,6 +34,8 @@ if(K==1.){n=normalize(m);float g=B(v.xz*.35),d=B(v.xz*3.),fade=exp(-D*.04);
 c=mix(vec3(.11,.22,.05),vec3(.33,.38,.12),g)*(.75+.5*mix(.5,d,fade));c=mix(c,vec3(.33,.23,.13)*(.7+.6*d),smoothstep(.55,.72,B(v.xz*.11+7.)));
 c=mix(c,vec3(.64,.54,.36)*(.85+.3*d),1.-smoothstep(8.4,9.6,v.y+g));if(v.y<8.25)c*=.6;
 vec3 rk=vec3(.38,.35,.32)*(.6+.8*B(vec2(v.x+v.z,v.y*3.)*.6));c=mix(c,rk,max(smoothstep(.18,.34,1.-n.y),smoothstep(29.,33.,v.y+g*3.)));
+vec2 w=v.xz+(vec2(B(v.xz*.16),B(v.xz*.16+5.))-.5)*2.6;float td=trail(w)+(B(v.xz*1.4)-.5)*1.1,path=(1.-smoothstep(.35,1.5,td))*smoothstep(8.1,8.8,v.y);
+vec3 dirt=mix(vec3(.27,.19,.11),vec3(.47,.36,.22),B(v.xz*2.2)*.7+(1.-smoothstep(0.,.9,td))*.3)*(.8+.4*mix(.5,N(v.xz*9.),fade));c=mix(c,dirt,path*(.75+.25*B(v.xz*.7)));
 c=mix(c,vec3(.92,.94,.98),smoothstep(34.,38.,v.y+g*4.)*smoothstep(.45,.7,n.y));
 n=normalize(n+vec3(B(v.xz*1.7)-.5,0,B(v.xz*1.7+31.)-.5)*.7*fade);}
 else if(K==0.){ao=mix(.45,1.,clamp(h*.45,0.,1.));c*=.85+.3*N(v.xz*9.+v.y*7.);}
@@ -55,7 +58,8 @@ const tv=g.createVertexArray();g.bindVertexArray(tv);const tb=buf(view(1));att(0
 const wv=g.createVertexArray();g.bindVertexArray(wv);buf(new Float32Array([-99,8,-99,99,8,-99,-99,8,99,99,8,99]));att(0,3,12,0);
 const inst=k=>{const o=meshes[k],d=view(k+9);g.bindBuffer(34962,o.i);g.bufferData(34962,d,35048);o.c=d.length/4};
 let first=1;
-let A,noise,master,wind,water,muted=0,stepN=0,flags=0,air=0,breath=0;
+g.uniform2fv(g.getUniformLocation(P,'P'),new Float32Array(W_.memory.buffer,W_.trail(),16));
+let A,noise,master,wind,water,muted=0,stepN=0,flags=0,air=0,breath=0,wet=false;
 function loop(type,freq,vol){const s=A.createBufferSource(),f=A.createBiquadFilter(),v=A.createGain();s.buffer=noise;s.loop=true;f.type=type;f.frequency.value=freq;v.gain.value=vol;s.connect(f);f.connect(v);v.connect(master);s.start(0,Math.random());return{f,v}}
 function audio(){if(A){A.resume();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;A=new X();master=A.createGain();master.gain.value=muted?0:1;const lim=A.createDynamicsCompressor();master.connect(lim);lim.connect(A.destination);
 noise=A.createBuffer(1,A.sampleRate*4,A.sampleRate);const d=noise.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=(b+.04*w)/1.04;d[i]=b*2.4+w*.25}
@@ -64,9 +68,10 @@ function env(src,vol,at,len,pan){const v=A.createGain(),t=A.currentTime+at;v.gai
 function tone(a,b,at,len,vol,pan){if(!A)return;const o=A.createOscillator(),t=A.currentTime+at;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);env(o,vol,at,len,pan)}
 function hiss(type,freq,vol,at,len,pan){if(!A)return;const s=A.createBufferSource(),f=A.createBiquadFilter();s.buffer=noise;f.type=type;f.frequency.value=freq*(.85+Math.random()*.3);s.connect(f);env({connect:n=>f.connect(n),start:(t,o)=>s.start(t,o),stop:t=>s.stop(t),buffer:noise},vol,at,len,pan)}
 // h is metres above the water line
-function step(h,hard){const pan=stepN%2?.18:-.18,k=hard?1.8:1;tone(95,45,0,.09,.14*k,pan);
-if(h<1){hiss('bandpass',1100,.5*k,0,.28,pan);hiss('highpass',2500,.15,.04,.2,pan)}
-else if(h<2){hiss('lowpass',1300,.35*k,0,.14,pan)}
+// wading: a swelling low slosh, a thin spray and a few rising bubbles
+function splash(k,pan){hiss('lowpass',650,.6*k,0,.45,pan);hiss('bandpass',1500,.22*k,.07,.3,-pan);hiss('highpass',4000,.07*k,.14,.35,pan);for(let i=0;i<4;i++){const h=260+Math.random()*500;tone(h,h*2.2,.08+Math.random()*.3,.06,.06*k,pan)}}
+function step(h,hard){const pan=stepN%2?.18:-.18,k=hard?1.8:1;if(h<.95){splash(k,pan);return}tone(95,45,0,.09,.14*k,pan);
+if(h<2){hiss('lowpass',1300,.35*k,0,.14,pan)}
 else if(h<25){hiss('bandpass',1800,.22*k,0,.11,pan);for(let i=0;i<3;i++)hiss('highpass',3000,.07,.02+Math.random()*.08,.03,pan)}
 else if(h<29){hiss('bandpass',2600,.3*k,0,.05,pan);tone(180,120,0,.04,.08,pan)}
 else for(let i=0;i<5;i++)hiss('bandpass',900,.2*k,i*.022,.05,pan)}
@@ -153,7 +158,7 @@ if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1
 $('s').textContent='Checkpoint '+found+' of 7\nHeight '+Math.round(o[25])+' m · Walked '+Math.round(o[26])+' m\nStamina '+Math.round(o[24]*100)+'%';$('b').style.width=o[24]*100+'%';
 if(found<7){$('a').style.transform=`rotate(${bear}rad)`;$('d').textContent=Math.round(dist)+' m to the next flag'}else if(!done){done=1;$('d').textContent='Summit reached! Time: '+Math.round(T)+' s';$('a').textContent=''}
 if(T>12)$('t').textContent='';
-const hi=o[25],px=o[27],py=o[28],pz=o[29],up=py-Math.max(H(px,pz),7)>.25;if(air&&!up&&playing)step(hi,1);air=up?1:0;
+const hi=o[25],px=o[27],py=o[28],pz=o[29],up=py-Math.max(H(px,pz),7)>.25;if(air&&!up&&playing)step(hi,1);if(playing&&hi<.95&&!wet)splash(1.3,0);wet=hi<.95;air=up?1:0;
 const n=Math.floor(o[26]/1.7);if(n!=stepN){stepN=n;if(!up)step(hi)}
 if(A){const t=A.currentTime,gust=.5+.5*Math.sin(t*.23)*Math.sin(t*.071+2);wind.v.gain.setTargetAtTime(.05+.12*gust+hi*.004,t,.4);wind.f.frequency.setTargetAtTime(300+500*gust+hi*8,t,.4);water.v.gain.setTargetAtTime(Math.max(0,1-hi/6)*(.09+.05*Math.sin(t*1.7)),t,.3)}
 if(found>flags){flags=found;[523,659,784,1047].forEach((h,i)=>tone(h,h,i*.12,.45,.18))}
