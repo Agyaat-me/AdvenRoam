@@ -35,29 +35,88 @@ fn blob(a: &mut Vec<f32>, o: V, r: f32, c: V) {
         tri(a, c.map(|v| v * (0.9 + i as f32 * 0.06)), [add(ring[i]), add(ring[(i + 1) % 4]), add([0.0, r * s * 0.85, 0.0])]);
     } }
 }
-fn meshes() -> [Vec<f32>; 5] {
-    let mut m: [Vec<f32>; 5] = Default::default();
-    let bark = [0.34, 0.23, 0.14];
-    cone(&mut m[0], 0.0, 0.26, 3.4, bark, 6, 0.1);
-    for k in 0..6 { let f = k as f32; cone(&mut m[0], 1.0 + f * 0.75, 1.55 - f * 0.21, 2.5 + f * 0.8, [0.06 + f * 0.012, 0.22 + f * 0.022, 0.12], 9, 0.0); }
-    cone(&mut m[1], 0.0, 0.28, 2.2, bark, 6, 0.15);
-    for (i, b) in [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9]].iter().enumerate() {
-        blob(&mut m[1], [b[0], b[1], b[2]], b[3], [0.25 + i as f32 * 0.03, 0.45, 0.13]);
+fn h01(i: i32, k: i32) -> f32 { hash(i * 37 + 11, k * 91 + 5) }
+/// A ragged spray of small leaves around `o`.
+fn leaves(a: &mut Vec<f32>, o: V, r: f32, c: V, n: i32, seed: i32) {
+    for i in 0..n {
+        let q = |k: i32| h01(seed * 1000 + i, k) * 2.0 - 1.0;
+        let (mut x, mut y, mut z) = (q(1), q(2), q(3));
+        let l = (x * x + y * y + z * z).sqrt().max(0.001);
+        let d = r * (0.55 + 0.45 * h01(i, seed + 7)) / l;
+        x = o[0] + x * d; y = o[1] + y * d * 0.8; z = o[2] + z * d;
+        let s = r * 0.14;
+        let col = c.map(|v| v * (0.75 + 0.5 * h01(i, seed + 13)));
+        tri(a, col, [[x + q(4) * s, y + s * 0.6, z + q(5) * s], [x - s, y - s * 0.3, z + q(6) * s], [x + s * 0.7, y - s * 0.5, z - s * 0.8]]);
     }
-    blob(&mut m[2], [0.0, 0.2, 0.0], 0.8, [0.48, 0.46, 0.43]);
-    for i in 0..5 {
-        let (x, z) = ((i as f32 * 2.4).cos() * 0.3, (i as f32 * 2.4).sin() * 0.3);
-        tri(&mut m[3], [0.4, 0.58, 0.2], [[x - 0.06, 0.0, z], [x + 0.06, 0.0, z], [x * 1.6, 0.5, z * 1.6]]);
+}
+/// Tiers of drooping, needle-covered boughs.
+fn pine(a: &mut Vec<f32>) {
+    for k in 0..11 {
+        let f = k as f32;
+        let (y, r) = (1.5 + f * 0.42, 1.65 * (1.0 - f / 12.0));
+        let n = 11 - k / 3;
+        for i in 0..n {
+            let q = (i as f32 + h01(i, k) * 0.7) / n as f32 * 6.2832 + f * 0.9;
+            let (s, c) = q.sin_cos();
+            let len = r * (0.8 + 0.35 * h01(k, i));
+            let col = [0.05 + f * 0.006, 0.19 + f * 0.015 + h01(i, k + 3) * 0.05, 0.1];
+            let at = |d: f32, side: f32, y: f32| [c * d - s * side, y, s * d + c * side];
+            let (root, tip) = (at(0.05, 0.0, y + 0.55), at(len, 0.0, y - 0.18));
+            let (l, rt) = (at(len * 0.6, len * 0.24, y - 0.06), at(len * 0.6, -len * 0.24, y - 0.06));
+            tri(a, col, [root, l, tip]);
+            tri(a, col.map(|v| v * 0.82), [root, tip, rt]);
+        }
     }
-    cone(&mut m[4], 0.0, 0.07, 3.0, [0.4, 0.3, 0.2], 5, 0.05);
+    cone(a, 5.6, 0.22, 6.6, [0.11, 0.33, 0.12], 7, 0.0);
+}
+fn rock(a: &mut Vec<f32>) {
+    let point = |i: usize, j: usize| {
+        let (u, v) = ((i % 14) as f32 / 14.0 * 6.2832, j as f32 / 8.0 * 3.1416);
+        let bump = if j == 0 || j == 8 { 1.0 } else { 0.78 + 0.4 * h01((i % 14) as i32, j as i32) };
+        [u.cos() * v.sin() * 0.85 * bump, 0.2 - v.cos() * 0.6 * bump, u.sin() * v.sin() * 0.75 * bump]
+    };
+    for j in 0..8 { for i in 0..14 {
+        let col = [0.45, 0.43, 0.4].map(|v: f32| v * (0.85 + 0.3 * h01(i as i32, j as i32 + 40)));
+        tri(a, col, [point(i, j), point(i + 1, j), point(i + 1, j + 1)]);
+        tri(a, col, [point(i, j), point(i + 1, j + 1), point(i, j + 1)]);
+    } }
+}
+fn meshes() -> [Vec<f32>; 7] {
+    let mut m: [Vec<f32>; 7] = Default::default();
+    let bark = [0.3, 0.2, 0.12];
+    let crown = [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9], [0.2, 2.6, -0.9, 0.8]];
+    cone(&mut m[0], 0.0, 0.26, 5.6, bark, 10, 0.05);
+    pine(&mut m[0]);
+    cone(&mut m[1], 0.0, 0.3, 3.5, bark, 10, 0.14);
+    for (i, b) in crown.iter().enumerate() {
+        leaves(&mut m[1], [b[0], b[1] + 0.9, b[2]], b[3], [0.24 + i as f32 * 0.025, 0.43, 0.12], 230, i as i32);
+    }
+    rock(&mut m[2]);
+    for i in 0..12 {
+        let f = i as f32 * 2.4;
+        let (s, c) = f.sin_cos();
+        let (x, z, h) = (c * (0.05 + 0.02 * i as f32), s * (0.05 + 0.02 * i as f32), 0.3 + 0.3 * h01(i, 2));
+        let col = [0.32 + 0.14 * h01(i, 3), 0.52, 0.18];
+        let (a, b, mid) = ([x - s * 0.025, 0.0, z + c * 0.025], [x + s * 0.025, 0.0, z - c * 0.025], [x * 1.5, h * 0.7, z * 1.5]);
+        tri(&mut m[3], col.map(|v| v * 0.8), [a, b, mid]);
+        tri(&mut m[3], col, [a, mid, [x * 2.6, h, z * 2.6]]);
+    }
+    cone(&mut m[4], 0.0, 0.07, 3.0, [0.4, 0.3, 0.2], 8, 0.05);
     tri(&mut m[4], [0.9, 0.16, 0.1], [[0.0, 3.0, 0.0], [1.2, 2.65, 0.0], [0.0, 2.3, 0.0]]);
+    // cheap versions of the two trees for the distance
+    cone(&mut m[5], 0.0, 0.26, 3.4, bark, 5, 0.1);
+    for k in 0..5 { let f = k as f32; cone(&mut m[5], 1.0 + f * 0.9, 1.55 - f * 0.25, 2.7 + f * 0.95, [0.06 + f * 0.012, 0.22 + f * 0.022, 0.12], 8, 0.0); }
+    cone(&mut m[6], 0.0, 0.28, 3.1, bark, 5, 0.15);
+    for (i, b) in crown.iter().enumerate() {
+        blob(&mut m[6], [b[0], b[1] + 0.9, b[2]], b[3], [0.24 + i as f32 * 0.025, 0.43, 0.12]);
+    }
     m
 }
 
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
     start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
-    mesh: [Vec<f32>; 5], inst: [Vec<f32>; 5], land: Vec<f32>, out: [f32; 32],
+    mesh: [Vec<f32>; 7], inst: [Vec<f32>; 7], land: Vec<f32>, out: [f32; 32],
 }
 impl Game {
     fn new() -> Game {
@@ -84,7 +143,7 @@ impl Game {
             let (x, z) = (cx - 96.0 + (i % N) as f32 * 1.5, cz - 96.0 + (i / N) as f32 * 1.5);
             v.copy_from_slice(&[x, height(x, z), z]);
         }
-        for v in &mut self.inst[..4] { v.clear(); }
+        for (i, v) in self.inst.iter_mut().enumerate() { if i != 4 { v.clear(); } }
         self.trees.clear();
         let route = &self.route;
         let near = |a: f32, b: f32| route.iter().any(|r| (r.0 - a).hypot(r.1 - b) < 7.0);
@@ -115,7 +174,8 @@ impl Game {
             if near(a, b) || path(a, b, 3.2) {
             } else if q < 0.68 && y < 32.0 {
                 let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
-                self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]);
+                let lod = if (a - cx).hypot(b - cz) < 34.0 { 0 } else { 5 };
+                self.inst[k + lod].extend_from_slice(&[a, y - 0.2, b, s]);
                 self.trees.push([a, b, 0.22 * s]);
             } else if q > 0.93 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
             if (x - cx).abs() < 36.0 && (z - cz).abs() < 36.0 {
@@ -190,6 +250,6 @@ fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
 #[no_mangle]
 pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
 #[no_mangle]
-pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=6 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 7].as_ptr() } }
+pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=8 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 9].as_ptr() } }
 #[no_mangle]
-pub extern "C" fn len(k: usize) -> usize { let g = game(); match k { 0 => g.out.len(), 1 => g.land.len(), 2..=6 => g.mesh[k - 2].len(), _ => g.inst[k - 7].len() } }
+pub extern "C" fn len(k: usize) -> usize { let g = game(); match k { 0 => g.out.len(), 1 => g.land.len(), 2..=8 => g.mesh[k - 2].len(), _ => g.inst[k - 9].len() } }
