@@ -17,14 +17,13 @@ fn height(x: f32, z: f32) -> f32 {
     let p = (-z / 320.0).clamp(0.0, 1.0);
     let hill = (noise(x / 45.0, z / 45.0) - 0.45) * (4.0 + 16.0 * p) + noise(x / 16.0, z / 16.0) * (1.5 + 3.0 * p) + noise(x / 5.0, z / 5.0) * 0.7;
     let mut h = 10.5 + 26.0 * p * p.sqrt() + hill;
-    // three small rivers cross the lower slopes
-    for (k, zc) in [-32.0f32, -80.0, -132.0].iter().enumerate() {
-        let d = (z - zc - (x / 19.0 + k as f32).sin() * 7.0).abs();
-        if d < 14.0 {
-            let t = ((1.0 - d / 14.0) * 1.3).min(1.0);
-            h += (7.1 - h) * t * t * (3.0 - 2.0 * t);
-        }
-    }
+    // one winding river of uneven width, and a few irregular pools
+    let bend = (noise(x / 37.0, 3.1) - 0.5) * 34.0 + (noise(x / 11.0, 9.7) - 0.5) * 8.0;
+    let wide = 11.0 + noise(x / 23.0, 5.5) * 8.0;
+    let mut wet = (1.0 - (z + 80.0 - bend).abs() / wide) * 1.3;
+    if z < -25.0 && z > -200.0 { wet = wet.max((noise(x / 24.0 + 40.0, z / 24.0 + 7.0) - 0.72) * 6.0); }
+    let t = wet.clamp(0.0, 1.0);
+    h += (7.1 - h) * t * t * (3.0 - 2.0 * t);
     h
 }
 fn rnd(x: f32, z: f32, k: i32) -> f32 { hash((x as i32).wrapping_add(k * 7919), (z as i32).wrapping_sub(k * 104729)) }
@@ -178,17 +177,25 @@ impl Game {
                 if y > 8.5 && (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 { self.inst[2].extend_from_slice(&[a, y - 0.03, b, 0.05 + 0.13 * h01(i, k + 4)]); }
             }
         }
-        // boulders to walk around on the trail
+        // rockfalls across the trail, each with one gap, and a few lone boulders
         for (n, w) in pts.windows(2).enumerate() {
             let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
             let len = dx.hypot(dz);
-            for i in 1..(len / 11.0) as i32 {
-                let k = n as i32 * 131;
-                let t = i as f32 * 11.0 / len;
-                let side = (h01(i, k + 5) - 0.5) * 3.6;
+            let k = n as i32 * 131;
+            let mut spots = vec![];
+            if n % 2 == 1 {
+                let gap = (h01(n as i32, k) - 0.5) * 4.0;
+                for i in 0..9 {
+                    let side = (i as f32 - 4.0) * 1.4;
+                    if (side - gap).abs() > 1.8 { spots.push((0.45 + 0.04 * h01(i, k + 1), side, 0.6 + 0.5 * h01(i, k + 2))); }
+                }
+            }
+            for i in 1..(len / 19.0) as i32 + 1 {
+                if h01(i, k + 3) < 0.6 { spots.push(((i as f32 * 19.0 - 9.0 * h01(i, k + 4)) / len, (h01(i, k + 5) - 0.5) * 3.6, 0.6 + 0.8 * h01(i, k + 6))); }
+            }
+            for (t, side, size) in spots {
                 let (a, b) = (w[0].0 + dx * t - dz / len * side, w[0].1 + dz * t + dx / len * side);
                 let y = height(a, b);
-                let size = 0.7 + 0.6 * h01(i, k + 6);
                 if y > 8.5 && !near(a, b) && (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 {
                     self.inst[2].extend_from_slice(&[a, y - 0.1, b, size]);
                     self.trees.push([a, b, 0.7 * size]);
