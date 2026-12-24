@@ -10,15 +10,15 @@
 #m button{display:block;width:100%;margin:10px 0;padding:12px;border-radius:12px;border:2px solid #fff;background:#0007;color:#fff;font:inherit;font-weight:700;cursor:pointer}#m #play{background:#7ddc6f;border-color:#7ddc6f;color:#0a1810;font-size:20px}#m button:disabled{opacity:.6;cursor:wait}
 #how{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(10,24,16,.75);white-space:pre-line}#how[hidden]{display:none}</style>
 <canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=j>Jump</button>
-<div id=m><div id=mb><h1>AdvenRoam</h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=help>How to play</button><div id=how hidden></div></div></div>
+<div id=m><div id=mb><h1>AdvenRoam</h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=help>How to play</button><div id=how hidden></div></div></div>
 <script>
 (async()=>{
 const W_=(await WebAssembly.instantiate(Uint8Array.from(atob("__WASM__"),c=>c.charCodeAt(0)))).instance.exports;
 const C=document.querySelector('canvas'),g=C.getContext('webgl2',{antialias:true}),$=i=>document.getElementById(i);
 const P=g.createProgram();for(const[t,s]of[[35633,`#version 300 es
-layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;layout(location=3)in vec3 q;uniform mat4 M;uniform float T,W,K,R;uniform vec3 RT,UP,FW;out vec3 v,k,m;out float h;
+layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;layout(location=3)in vec3 q;uniform mat4 M;uniform float T,W,K,R;uniform vec2 L;uniform vec3 RT,UP,FW;out vec3 v,k,m;out float h;
 void main(){k=c;m=q;h=p.y;if(K==3.){v=FW+RT*p.x/dot(RT,RT)+UP*p.y/dot(UP,UP);gl_Position=vec4(p.xy,.9999,1);return;}
-vec3 j=p;j.xz=mat2(cos(R),sin(R),-sin(R),cos(R))*p.xz;v=j*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;v.z+=sin(T*1.1+o.x)*.012*W*p.y*p.y*.3;gl_Position=M*vec4(v,1);}`],[35632,`#version 300 es
+vec3 j=p;vec2 b=vec2(j.x,j.y-L.y);j.xy=mat2(cos(L.x),sin(L.x),-sin(L.x),cos(L.x))*b+vec2(0,L.y);j.xz=mat2(cos(R),sin(R),-sin(R),cos(R))*j.xz;v=j*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;v.z+=sin(T*1.1+o.x)*.012*W*p.y*p.y*.3;gl_Position=M*vec4(v,1);}`],[35632,`#version 300 es
 precision highp float;in vec3 v,k,m;in float h;uniform vec3 E;uniform float K,T;out vec4 f;
 const vec3 S=normalize(vec3(.5,.55,.3)),H=vec3(.66,.77,.86);
 float r(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*437.5);}
@@ -42,7 +42,7 @@ c=mix(vec3(.03,.15,.18),sky(rf),F)+vec3(1,.9,.7)*pow(max(dot(rf,S),0.),180.)*1.5
 else{float l=K==0.?abs(dot(n,S))*.7+.3*max(dot(n,S),0.):max(dot(n,S),0.);c*=(mix(vec3(.2,.19,.14),vec3(.4,.5,.66),n.y*.5+.5)+vec3(1.25,1.05,.75)*l)*ao;}
 c=mix(c,H+vec3(.25,.12,-.05)*pow(max(dot(V,S),0.),6.),1.-exp(-pow(D*.016,2.)));
 c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);c=mix(c,pow(c,vec3(.92)),.5);f=vec4(c,a);}`]]){const S=g.createShader(t);g.shaderSource(S,s);g.compileShader(S);g.attachShader(P,S)}
-g.linkProgram(P);g.useProgram(P);const U=n=>g.getUniformLocation(P,n),[uM,uT,uW,uE,uK,uR,uRt,uUp,uFw]=['M','T','W','E','K','R','RT','UP','FW'].map(U);
+g.linkProgram(P);g.useProgram(P);const U=n=>g.getUniformLocation(P,n),[uM,uT,uW,uE,uK,uR,uRt,uUp,uFw,uL]=['M','T','W','E','K','R','RT','UP','FW','L'].map(U);
 const buf=(d,t=34962)=>{const b=g.createBuffer();g.bindBuffer(t,b);g.bufferData(t,d,35044);return b},att=(i,n,st,off)=>{g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,5126,false,st,off)};
 let keys={},mv=null,lk=null,jmp=0,lx=0,ly=0,last=0,done=0;
 const view=k=>new Float32Array(W_.memory.buffer,W_.ptr(k),W_.len(k));
@@ -70,11 +70,11 @@ else if(h<2){hiss('lowpass',1300,.35*k,0,.14,pan)}
 else if(h<25){hiss('bandpass',1800,.22*k,0,.11,pan);for(let i=0;i<3;i++)hiss('highpass',3000,.07,.02+Math.random()*.08,.03,pan)}
 else if(h<29){hiss('bandpass',2600,.3*k,0,.05,pan);tone(180,120,0,.04,.08,pan)}
 else for(let i=0;i<5;i++)hiss('bandpass',900,.2*k,i*.022,.05,pan)}
-addEventListener('pointerup',audio);addEventListener('keydown',e=>{audio();if(e.code=='KeyM')mute()});
+addEventListener('pointerup',audio);addEventListener('keydown',e=>{audio();if(e.code=='KeyM')mute();if(e.code=='KeyV'&&!e.repeat)toggleView()});
 function mute(){muted^=1;if(master)master.gain.value=muted?0:1;$('snd').textContent='Sound: '+(muted?'off':'on')}
 const fine=matchMedia('(pointer:fine)').matches;
 $('t').textContent=fine?'Click to look around · WASD walk · Shift run · Space jump · M mute · Esc menu':'Left thumb walks, push far to run · Right thumb looks';
-$('how').textContent=fine?'Walk: W A S D or ↑ ↓\nLook: mouse or ← →\nRun: hold Shift\nJump: Space\nMute: M\nMenu: Esc':'Walk: drag on the left side\nRun: push the drag further\nLook: drag on the right side\nJump: Jump button';
+$('how').textContent=fine?'Walk: W A S D or ↑ ↓\nLook: mouse or ← →\nRun: hold Shift\nJump: Space\nChange view: V\nMute: M\nMenu: Esc':'Walk: drag on the left side\nRun: push the drag further\nLook: drag on the right side\nJump: Jump button';
 if(!fine)$('how').textContent+='\nMenu: leave full screen';
 const MM=document.createElement('canvas');MM.width=258;MM.height=180;MM.style.cssText='position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:min(34vw,250px);height:auto;border:1px solid #fff6;border-radius:14px;background:#0d1c18;box-shadow:0 4px 14px #0007;pointer-events:none';document.body.appendChild(MM);
 const mc=MM.getContext('2d'),BG=document.createElement('canvas');BG.width=258;BG.height=180;const bc=BG.getContext('2d');let x0=0,z0=0;
@@ -111,13 +111,33 @@ for(const x of[-.5,.5])for(const z of[-.18,.18])box(a,x,.36,z,.14,.72,.12,dark);
 for(const z of[-.15,.15]){box(a,.85,2.15,z,.07,.45,.07,horn);box(a,1,2.3,z*1.8,.35,.07,.07,horn)}
 const deer=solid(a);
 const wing=h=>{const a=[],c=[.08,.08,.1];box(a,0,0,0,.6,.14,.14,c);for(const z of[-1,1])a.push(.2,0,0,...c,-.2,0,0,...c,-.1,h,z*.75,...c);return solid(a)},birds=[wing(.35),wing(-.25)];
+// the hiker: each part is drawn with its own swing around a pivot height
+const skin=[.86,.62,.46],jacket=[.78,.16,.12],pants=[.16,.2,.3],boot=[.2,.12,.07],pack=[.2,.34,.2],hat=[.82,.68,.4],hair=[.16,.09,.05];
+const part=f=>{const a=[];f(a);return solid(a)};
+const torso=part(a=>{box(a,0,1.36,0,.2,.13,.6,jacket);oval(a,0,1.18,0,.34,.68,.5,jacket);oval(a,0,.88,0,.3,.26,.4,pants);box(a,-.25,1.22,0,.22,.5,.36,pack);box(a,-.25,1.52,0,.24,.14,.4,boot);oval(a,0,1.55,0,.14,.16,.14,skin);oval(a,0,1.73,0,.3,.32,.29,skin);oval(a,-.04,1.78,0,.31,.27,.31,hair);oval(a,0,1.88,0,.52,.07,.52,hat);oval(a,0,1.92,0,.3,.18,.3,hat);for(const z of[-.06,.06])box(a,.15,1.75,z,.02,.04,.03,hair)});
+const legs=[-.11,.11].map(z=>part(a=>{box(a,0,.55,z,.17,.66,.17,pants);box(a,.05,.12,z,.3,.24,.19,boot)}));
+const arms=[-.31,.31].map(z=>part(a=>{box(a,0,1.14,z,.13,.56,.12,jacket);oval(a,0,.82,z,.11,.14,.1,skin)}));
+let face=null,lpx,lpz,swing=0,third=1;
+function hiker(px,py,pz,yaw,dt,air){if(face==null){face=yaw-1.57;lpx=px;lpz=pz}const dx=px-lpx,dz=pz-lpz,v=dt?Math.hypot(dx,dz)/dt:0;lpx=px;lpz=pz;
+if(v>.3){const t=Math.atan2(dz,dx);face+=Math.atan2(Math.sin(t-face),Math.cos(t-face))*Math.min(1,dt*10);swing+=v*dt*2.4}
+const a=air?.5:Math.sin(swing)*Math.min(.8,v*.14);g.uniform1f(uK,4);g.uniform1f(uR,face);g.vertexAttrib4f(2,px,py,pz,1);
+for(const[m,ang,piv]of[[torso,0,0],[legs[0],a,.88],[legs[1],-a,.88],[arms[0],-a*.8,1.4],[arms[1],a*.8,1.4]]){g.uniform2f(uL,ang,piv);g.bindVertexArray(m.v);g.drawArrays(4,0,m.n)}g.uniform2f(uL,0,0);g.uniform1f(uR,0);g.uniform1f(uK,0)}
+function setView(){W_.set_view(third);$('cam').textContent='View: '+(third?'third person':'first person')}
+function toggleView(){third^=1;setView()}
+$('cam').onclick=toggleView;setView();
 let land,herd,bx,bz;
 const H=(x,z)=>{const i=Math.max(0,Math.min(127.9,(x-land[0])/1.5)),j=Math.max(0,Math.min(127.9,(z-land[2])/1.5)),I=i|0,J=j|0,u=i-I,w=j-J,h=(p,q)=>land[(q*129+p)*3+1];return(h(I,J)*(1-u)+h(I+1,J)*u)*(1-w)+(h(I,J+1)*(1-u)+h(I+1,J+1)*u)*w};
 function spawn(d,ex,ez,r,A){d.x=ex+Math.cos(A)*r;d.z=ez+Math.sin(A)*r;d.h=Math.random()*6.28}
+// A deer picks an open direction, keeps it for a moment and turns towards it gradually. With no way out it stands still.
+const open_=(d,a)=>{const y=H(d.x+Math.cos(a),d.z+Math.sin(a));return y>=9&&Math.abs(y-H(d.x,d.z))<1.5};
+function deerStep(d,dt,px,pz,far){d.rest=(d.rest||0)-dt;if(d.rest>0)return;if(d.t==null){d.spin=0;d.t=d.h;d.w=0;d.side=Math.random()<.5?1:-1;d.go=1}
+const flee=far<(d.flee?10:7);d.flee=flee;d.w-=dt;
+if(d.w<=0||d.go&&!open_(d,d.t)){const want=flee?Math.atan2(pz,px):d.h+(Math.random()<.4?Math.random()*2-1:0),a=[0,.6,-.6,1.2,-1.2,2,-2,3.14].map(v=>want+v*d.side).find(v=>open_(d,v));d.go=a!=null;if(d.go)d.t=a;d.w=flee?.6:1.5+Math.random()*2}
+if(!d.go)return;const turn=Math.atan2(Math.sin(d.t-d.h),Math.cos(d.t-d.h)),max=(flee?3.5:1.2)*dt;const step=Math.max(-max,Math.min(max,turn));d.h+=step;d.spin=d.spin*Math.exp(-dt/2)+step;if(Math.abs(d.spin)>3.5){d.rest=3;d.spin=0;return}// going round in circles: stop and stand
+if(Math.abs(turn)<1&&open_(d,d.h)){const sp=(flee?5:.7)*dt;d.x+=Math.cos(d.h)*sp;d.z+=Math.sin(d.h)*sp}}
 function wildlife(dt,ex,ey,ez,T){if(!herd){herd=[...Array(8)].map((_,i)=>{const d={};spawn(d,ex,ez,9+i*3,-1.57+(i%3-1)*.45);return d});bx=ex;bz=ez}
-for(const d of herd){const px=d.x-ex,pz=d.z-ez,far=Math.hypot(px,pz);if(far>60)spawn(d,ex,ez,25+Math.random()*20,Math.random()*6.28);
-const flee=far<7;if(flee)d.h=Math.atan2(pz,px);else if(Math.random()<dt*.3)d.h+=Math.random()*2-1;
-const sp=(flee?5:.7)*dt,x=d.x+Math.cos(d.h)*sp,z=d.z+Math.sin(d.h)*sp,y=H(x,z);if(y<9||Math.abs(y-H(d.x,d.z))>sp*1.5)d.h+=2.5;else{d.x=x;d.z=z}
+for(const d of herd){const px=d.x-ex,pz=d.z-ez,far=Math.hypot(px,pz);if(far>60||far>25&&H(d.x,d.z)<9)spawn(d,ex,ez,25+Math.random()*20,Math.random()*6.28);
+deerStep(d,dt,px,pz,far);
 g.uniform1f(uR,d.h);g.vertexAttrib4f(2,d.x,Math.max(H(d.x,d.z),7),d.z,1.1);g.bindVertexArray(deer.v);g.drawArrays(4,0,deer.n)}
 bx+=(ex-bx)*dt*.3;bz+=(ez-bz)*dt*.3;
 for(let i=0;i<14;i++){const r=9+i%5*4,A=T*(.25+i%3*.06)+i*1.9,m=birds[Math.sin(T*9+i*2)>0?0:1];g.uniform1f(uR,A+1.57);g.vertexAttrib4f(2,bx+Math.cos(A)*r,ey+5+i%4*2,bz+Math.sin(A)*r,1.3);g.bindVertexArray(m.v);g.drawArrays(4,0,m.n)}
@@ -129,11 +149,11 @@ if(!started){lx=dt*.08;spin+=lx}else if(spin){lx-=spin;spin=0}
 if(!playing){f=s=run=jmp=ly=0;if(started)lx=0}
 W_.update(playing?dt:0,f,s,run,jmp,lx,ly,size());jmp=lx=ly=0;
 const o=view(0),[ex,ey,ez,T,found,dist,bear,rebuilt]=o;
-if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3,5,6].forEach(inst);land=view(1).slice();normals(land);paint(land)}inst(4);map(ex,ez,Math.atan2(o[16],o[8]));
+if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3,5,6].forEach(inst);land=view(1).slice();normals(land);paint(land)}inst(4);map(o[27],o[29],Math.atan2(o[16],o[8]));
 $('s').textContent='Checkpoint '+found+' of 7\nHeight '+Math.round(o[25])+' m · Walked '+Math.round(o[26])+' m\nStamina '+Math.round(o[24]*100)+'%';$('b').style.width=o[24]*100+'%';
 if(found<7){$('a').style.transform=`rotate(${bear}rad)`;$('d').textContent=Math.round(dist)+' m to the next flag'}else if(!done){done=1;$('d').textContent='Summit reached! Time: '+Math.round(T)+' s';$('a').textContent=''}
 if(T>12)$('t').textContent='';
-const hi=o[25],up=ey-7-hi>1.95;if(air&&!up&&playing)step(hi,1);air=up?1:0;
+const hi=o[25],px=o[27],py=o[28],pz=o[29],up=py-Math.max(H(px,pz),7)>.25;if(air&&!up&&playing)step(hi,1);air=up?1:0;
 const n=Math.floor(o[26]/1.7);if(n!=stepN){stepN=n;if(!up)step(hi)}
 if(A){const t=A.currentTime,gust=.5+.5*Math.sin(t*.23)*Math.sin(t*.071+2);wind.v.gain.setTargetAtTime(.05+.12*gust+hi*.004,t,.4);wind.f.frequency.setTargetAtTime(300+500*gust+hi*8,t,.4);water.v.gain.setTargetAtTime(Math.max(0,1-hi/6)*(.09+.05*Math.sin(t*1.7)),t,.3)}
 if(found>flags){flags=found;[523,659,784,1047].forEach((h,i)=>tone(h,h,i*.12,.45,.18))}
@@ -142,7 +162,7 @@ if(playing&&hi<27&&Math.random()<dt*.35){const h=2000+Math.random()*2600,pan=Mat
 g.clear(16640);g.uniform1f(uK,3);g.uniform1f(uT,T);g.uniform3f(uRt,o[8],o[12],o[16]);g.uniform3f(uUp,o[9],o[13],o[17]);g.uniform3f(uFw,o[11],o[15],o[19]);g.bindVertexArray(sv);g.drawArrays(4,0,3);g.uniformMatrix4fv(uM,false,o.subarray(8,24));g.uniform1f(uT,T);g.uniform3f(uE,ex,ey,ez);
 g.vertexAttrib4f(2,0,0,0,1);g.uniform1f(uW,0);g.uniform1f(uK,1);g.bindVertexArray(tv);g.drawElements(4,ix.length,5123,0);
 meshes.forEach((m,i)=>{g.uniform1f(uK,0);g.uniform1f(uW,i<2||i>4?1:i==3?4:0);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});
-g.uniform1f(uW,0);g.uniform1f(uK,0);wildlife(dt,ex,ey,ez,T);
+g.uniform1f(uW,0);g.uniform1f(uK,0);wildlife(playing?dt:0,o[27],ey,o[29],T);if(third)hiker(o[27],o[28],o[29],o[30],playing?dt:0,up);
 g.uniform1f(uK,2);g.bindVertexArray(wv);g.vertexAttrib4f(2,ex,0,ez,1);g.drawArrays(5,0,4);
 requestAnimationFrame(frame)}
 $('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(frame)})().catch(e=>{document.getElementById('m').hidden=true;document.getElementById('t').textContent='This browser could not start the game: '+e.message});

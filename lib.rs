@@ -116,7 +116,7 @@ fn meshes() -> [Vec<f32>; 7] {
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
     start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
-    mesh: [Vec<f32>; 7], inst: [Vec<f32>; 7], land: Vec<f32>, out: [f32; 32],
+    mesh: [Vec<f32>; 7], inst: [Vec<f32>; 7], land: Vec<f32>, out: [f32; 32], third: bool,
 }
 impl Game {
     fn new() -> Game {
@@ -136,7 +136,7 @@ impl Game {
         }
         let start = route.remove(0);
         Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
-            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32] }
+            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32], third: false }
     }
     fn build(&mut self, cx: f32, cz: f32) {
         for (i, v) in self.land.chunks_mut(3).enumerate() {
@@ -231,8 +231,22 @@ impl Game {
         let found = self.next;
         let bob = if moving { (self.walked * 3.2).sin() * 0.06 } else { 0.0 };
         self.out[24..27].copy_from_slice(&[self.stamina, y - 7.0, self.walked]);
-        let e = [x, y + 1.7 + bob, z];
+        self.out[27..31].copy_from_slice(&[x, y, z, self.yaw]);
         let (sp, cp) = self.pit.sin_cos();
+        let mut e = [x, y + 1.7 + bob, z];
+        if self.third {
+            // pull back from the head, stopping short of any tree trunk
+            let head = [x, y + 1.9, z];
+            let mut d = 0.0;
+            while d < 4.0 {
+                let n = d + 0.25;
+                let (a, b) = (head[0] - sy * cp * n, head[2] + cy * cp * n);
+                if self.trees.iter().any(|t| (a - t[0]).hypot(b - t[1]) < t[2] + 0.35) { break; }
+                d = n;
+            }
+            e = [head[0] - sy * cp * d, head[1] - sp * d, head[2] + cy * cp * d];
+            e[1] = e[1].max(height(e[0], e[2]).max(8.0) + 0.4);
+        }
         let r = [cy, 0.0, sy];
         let fw = [sy * cp, sp, -cy * cp];
         let up = [-sy * sp, cp, cy * sp];
@@ -249,6 +263,8 @@ static mut G: Option<Game> = None;
 fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
 #[no_mangle]
 pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
+#[no_mangle]
+pub extern "C" fn set_view(third: i32) { game().third = third != 0 }
 #[no_mangle]
 pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=8 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 9].as_ptr() } }
 #[no_mangle]
