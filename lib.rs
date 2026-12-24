@@ -13,8 +13,19 @@ fn noise(x: f32, z: f32) -> f32 {
     row(j) + (row(j + 1) - row(j)) * v
 }
 fn height(x: f32, z: f32) -> f32 {
-    let m = noise(x / 70.0, z / 70.0);
-    m * m * 48.0 + noise(x / 18.0, z / 18.0) * 8.0 + noise(x / 5.0, z / 5.0) * 1.3
+    // low hills in the south rise gradually into high ones to the north
+    let p = (-z / 320.0).clamp(0.0, 1.0);
+    let hill = (noise(x / 45.0, z / 45.0) - 0.45) * (4.0 + 16.0 * p) + noise(x / 16.0, z / 16.0) * (1.5 + 3.0 * p) + noise(x / 5.0, z / 5.0) * 0.7;
+    let mut h = 10.5 + 26.0 * p * p.sqrt() + hill;
+    // three small rivers cross the lower slopes
+    for (k, zc) in [-32.0f32, -80.0, -132.0].iter().enumerate() {
+        let d = (z - zc - (x / 19.0 + k as f32).sin() * 7.0).abs();
+        if d < 14.0 {
+            let t = ((1.0 - d / 14.0) * 1.3).min(1.0);
+            h += (7.1 - h) * t * t * (3.0 - 2.0 * t);
+        }
+    }
+    h
 }
 fn rnd(x: f32, z: f32, k: i32) -> f32 { hash((x as i32).wrapping_add(k * 7919), (z as i32).wrapping_sub(k * 104729)) }
 
@@ -121,18 +132,18 @@ struct Game {
 impl Game {
     fn new() -> Game {
         let mut x = 0.0;
-        while height(x, 0.0) < 11.0 || height(x, 0.0) > 24.0 { x += 3.0; }
+        while height(x, 0.0) < 9.5 || height(x, 0.0) > 24.0 { x += 3.0; }
         let mut route = vec![(x, 0.0)];
-        for _ in 0..7 {
+        for i in 0..7 {
+            // each checkpoint is further north, taking the gentlest of five ways
             let p = route[route.len() - 1];
-            let (mut best, mut hi) = ((p.0 + 45.0, p.1), -1.0);
-            for k in 0..24 {
-                let a = k as f32 * 0.2618;
-                let q = (p.0 + a.cos() * 45.0, p.1 + a.sin() * 45.0);
-                let h = height(q.0, q.1);
-                if h > hi && route.iter().all(|r| (r.0 - q.0).hypot(r.1 - q.1) > 38.0) { best = q; hi = h; }
+            let z = -55.0 - 47.0 * i as f32;
+            let (mut best, mut low) = (p.0, 1e9);
+            for dx in [-26.0, -13.0, 0.0, 13.0, 26.0] {
+                let climb = (height(p.0 + dx, z) - height(p.0, p.1) - 4.0).abs() + rnd(dx, z, 3) * 3.0;
+                if climb < low { best = p.0 + dx; low = climb; }
             }
-            route.push(best);
+            route.push((best, z));
         }
         let start = route.remove(0);
         Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
@@ -167,20 +178,42 @@ impl Game {
                 if y > 8.5 && (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 { self.inst[2].extend_from_slice(&[a, y - 0.03, b, 0.05 + 0.13 * h01(i, k + 4)]); }
             }
         }
+        // boulders to walk around on the trail
+        for (n, w) in pts.windows(2).enumerate() {
+            let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let len = dx.hypot(dz);
+            for i in 1..(len / 11.0) as i32 {
+                let k = n as i32 * 131;
+                let t = i as f32 * 11.0 / len;
+                let side = (h01(i, k + 5) - 0.5) * 3.6;
+                let (a, b) = (w[0].0 + dx * t - dz / len * side, w[0].1 + dz * t + dx / len * side);
+                let y = height(a, b);
+                let size = 0.7 + 0.6 * h01(i, k + 6);
+                if y > 8.5 && !near(a, b) && (a - cx).abs() < 84.0 && (b - cz).abs() < 84.0 {
+                    self.inst[2].extend_from_slice(&[a, y - 0.1, b, size]);
+                    self.trees.push([a, b, 0.7 * size]);
+                }
+            }
+        }
         for i in 0..60 { for j in 0..60 {
             let (gi, gj) = (((cx - 84.0) / 2.8).ceil() + i as f32, ((cz - 84.0) / 2.8).ceil() + j as f32);
             let (x, z) = (gi * 2.8, gj * 2.8);
             let q = rnd(gi, gj, 1);
             let (a, b) = (x + rnd(gi, gj, 2) * 2.6, z + rnd(gi, gj, 3) * 2.6);
             let (y, s) = (height(a, b), 0.7 + rnd(gi, gj, 4) * 0.8);
-            if y < 9.0 || y > 40.0 { continue; }
+            // stones in the river beds
+            if y < 8.6 && q > 0.75 { self.inst[2].extend_from_slice(&[a, y, b, s]); }
+            if y < 9.0 || y > 48.0 { continue; }
             if near(a, b) || path(a, b, 3.2) {
             } else if q < 0.68 && y < 32.0 {
                 let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
                 let lod = if (a - cx).hypot(b - cz) < 34.0 { 0 } else { 5 };
                 self.inst[k + lod].extend_from_slice(&[a, y - 0.2, b, s]);
                 self.trees.push([a, b, 0.22 * s]);
-            } else if q > 0.93 { self.inst[2].extend_from_slice(&[a, y - 0.1, b, s]); }
+            } else if q > 0.93 {
+                self.inst[2].extend_from_slice(&[a, y - 0.1, b, s * 1.3]);
+                self.trees.push([a, b, 0.85 * s]);
+            }
             if (x - cx).abs() < 36.0 && (z - cz).abs() < 36.0 {
                 for k in 0..4 {
                     let (a, b) = (x + rnd(gi, gj, 5 + k) * 4.0, z + rnd(gi, gj, 9 + k) * 4.0);
