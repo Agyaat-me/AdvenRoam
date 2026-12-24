@@ -1,0 +1,18 @@
+{
+  "name": "AdvenRoam",
+  "short_name": "AdvenRoam",
+  "description": "A 3D hill trekking game. Follow the red flags to the summit.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07140f",
+  "theme_color": "#07140f",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
