@@ -270,11 +270,18 @@ fox:animal({hip:[.3,.11,.36],leg:.08,foot:black,size:1,v:1.2,count:3,draw:a=>{co
 rabbit:animal({hip:[.14,.09,.17],leg:.07,foot:[.55,.48,.4],size:.9,v:1.3,hop:.22,count:4,draw:a=>{const c=[.62,.54,.45];oval(a,-.02,.3,0,.52,.32,.3,c);oval(a,.26,.48,0,.25,.24,.22,c);eyes(a,.35,.51,.08);for(const z of[-.06,.06])oval(a,.2,.72,z,.07,.34,.08,c);oval(a,-.29,.34,0,.14,.14,.14,white)}})};
 const wing=h=>{const a=[],c=[.08,.08,.1];box(a,0,0,0,.6,.14,.14,c);for(const z of[-1,1])a.push(.2,0,0,...c,-.2,0,0,...c,-.1,h,z*.75,...c);return solid(a)},birds=[wing(.35),wing(-.25)];
 // the hiker: each part is drawn with its own swing around a pivot height
-const skin=[.86,.62,.46],jacket=[.78,.16,.12],pants=[.16,.2,.3],boot=[.2,.12,.07],pack=[.2,.34,.2],hat=[.82,.68,.4],hair=[.16,.09,.05];
+const skin=[.93,.66,.48],jacket=[.85,.1,.07],trim=[.6,.06,.05],pants=[.17,.18,.23],boot=[.34,.18,.08],sole=[.12,.08,.05],pack=[.07,.27,.46],flap=[.05,.19,.34],hair=[.15,.08,.05];
 const part=f=>{const a=[];f(a);return solid(a)};
-const torso=part(a=>{box(a,0,1.36,0,.2,.13,.6,jacket);oval(a,0,1.18,0,.34,.68,.5,jacket);oval(a,0,.88,0,.3,.26,.4,pants);box(a,-.25,1.22,0,.22,.5,.36,pack);box(a,-.25,1.52,0,.24,.14,.4,boot);oval(a,0,1.55,0,.14,.16,.14,skin);oval(a,0,1.73,0,.3,.32,.29,skin);oval(a,-.04,1.78,0,.31,.27,.31,hair);oval(a,0,1.88,0,.52,.07,.52,hat);oval(a,0,1.92,0,.3,.18,.3,hat);for(const z of[-.06,.06])box(a,.15,1.75,z,.02,.04,.03,hair)});
-const legs=[-.11,.11].map(z=>part(a=>{box(a,0,.55,z,.17,.66,.17,pants);box(a,.05,.12,z,.3,.24,.19,boot)}));
-const arms=[-.31,.31].map(z=>part(a=>{box(a,0,1.14,z,.13,.56,.12,jacket);oval(a,0,.82,z,.11,.14,.1,skin)}));
+const torso=part(a=>{oval(a,0,1.19,0,.4,.66,.52,jacket);oval(a,0,.91,0,.34,.28,.42,pants);oval(a,0,.99,0,.39,.12,.49,trim);
+oval(a,-.1,1.47,0,.34,.24,.44,jacket);oval(a,0,1.55,0,.15,.14,.15,skin);
+oval(a,-.27,1.19,0,.32,.62,.46,pack);oval(a,-.3,1.44,0,.33,.22,.47,flap);oval(a,-.42,1.07,0,.14,.28,.33,flap);
+for(const z of[-.25,.25])oval(a,-.25,1.08,z,.17,.3,.12,pack);for(const z of[-.15,.15]){box(a,.19,1.27,z,.04,.42,.07,flap);box(a,0,1.5,z,.36,.04,.07,flap)}
+oval(a,.02,1.8,0,.44,.46,.42,skin);for(const z of[-.21,.21])oval(a,0,1.77,z,.09,.13,.06,skin);
+eyes(a,.19,1.8,.09);for(const z of[-.09,.09])box(a,.23,1.9,z,.03,.025,.1,hair);oval(a,.235,1.73,0,.07,.07,.07,skin);box(a,.205,1.65,0,.02,.02,.1,trim);
+oval(a,-.05,1.93,0,.48,.34,.48,hair);oval(a,-.13,1.8,0,.34,.36,.45,hair);
+for(const[x,y,z,w,h,d]of[[.14,1.99,-.08,.2,.14,.16],[.15,2.01,.09,.19,.15,.15],[0,2.1,0,.18,.2,.16],[-.12,2.07,-.12,.17,.2,.15],[-.11,2.08,.13,.18,.18,.15],[.08,2.08,-.14,.14,.17,.13],[-.23,1.96,0,.2,.16,.22],[.06,2.07,.15,.13,.16,.13]])oval(a,x,y,z,w,h,d,hair)});
+const legs=[-.11,.11].map(z=>part(a=>{oval(a,0,.67,z,.21,.5,.2,pants);oval(a,0,.33,z,.17,.44,.17,pants);oval(a,.05,.13,z,.33,.23,.2,boot);box(a,.05,.025,z,.3,.05,.19,sole)}));
+const arms=[-.31,.31].map(z=>part(a=>{oval(a,0,1.27,z,.17,.36,.16,jacket);oval(a,0,1.03,z,.14,.34,.13,jacket);oval(a,0,.89,z,.14,.08,.14,trim);oval(a,0,.81,z,.12,.14,.11,skin)}));
 let face=null,lpx,lpz,swing=0,third=0;
 function hiker(items,px,py,pz,yaw,dt,air){if(face==null){face=yaw-1.57;lpx=px;lpz=pz}const dx=px-lpx,dz=pz-lpz,v=dt?Math.hypot(dx,dz)/dt:0;lpx=px;lpz=pz;
 if(v>.3){const t=Math.atan2(dz,dx);face+=Math.atan2(Math.sin(t-face),Math.cos(t-face))*Math.min(1,dt*10);swing+=v*dt*2.4}
