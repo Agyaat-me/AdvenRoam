@@ -36,12 +36,12 @@ const W_=(await WebAssembly.instantiate(Uint8Array.from(atob("__WASM__"),c=>c.ch
 const C=document.querySelector('canvas'),g=C.getContext('webgl2',{antialias:false,powerPreference:'high-performance'}),$=i=>document.getElementById(i);
 // Rendering: sun shadow map -> water reflection -> lit HDR scene -> bloom -> ACES tone mapping.
 const VS=`#version 300 es
-layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;layout(location=3)in vec4 q;uniform mat4 M;uniform float T,W,K,R,Z;uniform vec3 L;uniform vec3 RT,UP,FW;out vec3 v,k;out vec4 m;out float h;
-void main(){k=c;m=q;h=p.y;if(K==3.){v=FW+RT*p.x/dot(RT,RT)+UP*p.y/dot(UP,UP);gl_Position=vec4(p.xy,.9999,1);return;}
+layout(location=0)in vec3 p;layout(location=1)in vec3 c;layout(location=2)in vec4 o;layout(location=3)in vec4 q;uniform mat4 M;uniform float T,W,K,R,Z;uniform vec3 L;uniform vec3 RT,UP,FW;uniform vec2 PP;out float fd;out vec3 v,k;out vec4 m;out float h;
+void main(){k=c;m=q;h=p.y;fd=distance(o.xz,PP);if(K==3.){v=FW+RT*p.x/dot(RT,RT)+UP*p.y/dot(UP,UP);gl_Position=vec4(p.xy,.9999,1);return;}
 vec3 j=p;vec2 b=j.xy-L.zy;j.xy=mat2(cos(L.x),sin(L.x),-sin(L.x),cos(L.x))*b+L.zy;j.xz=mat2(cos(R),sin(R),-sin(R),cos(R))*j.xz;v=j*o.w+o.xyz;v.x+=sin(T*1.5+o.x+o.z)*.035*W*p.y*p.y*.3;v.z+=sin(T*1.1+o.x)*.012*W*p.y*p.y*.3;
 gl_Position=M*vec4(v.x,Z==2.?16.-v.y:v.y,v.z,1);}`;
 const FS=`#version 300 es
-precision highp float;precision highp sampler2DShadow;in vec3 v,k;in vec4 m;in float h;uniform vec3 E;uniform float K,T,Z,A,X,SR;uniform int PCF,FOG;uniform vec2 P[13],RES;uniform mat4 LM;uniform sampler2DShadow SH;uniform sampler2D NT,RF;out vec4 f;
+precision highp float;precision highp sampler2DShadow;in vec3 v,k;in vec4 m;in float h;uniform vec3 E;uniform float K,T,Z,A,X,SR;uniform int PCF,FOG;uniform vec2 P[13],RES;uniform mat4 LM;uniform sampler2DShadow SH;uniform sampler2D NT,RF;out vec4 f;in float fd;uniform int LD;
 const vec3 S=normalize(vec3(.5,.55,.3)),SUN=vec3(3.1,2.6,1.9),HZ=vec3(.42,.55,.72);
 float r(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*437.5);}
 float N(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(r(i),r(i+vec2(1,0)),u.x),mix(r(i+vec2(0,1)),r(i+1.),u.x),u.y);}
@@ -63,6 +63,7 @@ c=c*tr+acc;return mix(c,HZ+vec3(.5,.28,.08)*pow(g,6.),1.-exp(-pow(max(D-20.,0.)*
 void main(){
 if(K==3.){vec3 d=normalize(v);if(Z==2.)d.y=-d.y;f=vec4(sky(d)*X,1);return;}
 if(Z==2.&&v.y<7.95)discard;
+if(LD>0){float t=smoothstep(28.,36.,fd),n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.0058))));if(LD==1?n<t:n>=t)discard;}
 vec3 V=v-E;float D=length(V);V/=D;vec3 n=normalize(cross(dFdx(v),dFdy(v)));if(dot(n,V)>0.)n=-n;
 float fade=exp(-D*.035),ao=1.,rough=.85,a=1.,sss=0.,rim=0.;vec3 c=k,em=vec3(0);
 if(K==1.){n=normalize(m.xyz);ao=m.w;float g=B(v.xz*.35),d=B(v.xz*3.);
@@ -174,11 +175,11 @@ $('t').textContent=fine?'Click to look around · WASD walk · Shift run · Space
 $('how').textContent=fine?'Walk: W A S D or ↑ ↓\nLook: mouse or ← →\nRun: hold Shift\nJump: Space\nChange view: V\nMute: M\nMenu: Esc':'Walk: drag on the left side\nRun: push the drag further\nLook: drag on the right side\nJump: Jump button';
 if(!fine)$('how').textContent+='\nPause: button at the top';
 const MM=document.createElement('canvas');MM.id='mm';document.body.classList.toggle('touch',!fine);MM.width=258;MM.height=180;MM.style.cssText='position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:min(34vw,250px);height:auto;border:1px solid #fff6;border-radius:14px;background:#0d1c18;box-shadow:0 4px 14px #0007;pointer-events:none';document.body.appendChild(MM);
-const mc=MM.getContext('2d'),BG=document.createElement('canvas');BG.width=258;BG.height=180;const bc=BG.getContext('2d');let x0=0,z0=0;
-const sy=row=>(row-19.5)*2;
+const mc=MM.getContext('2d'),BG=document.createElement('canvas');BG.width=258;BG.height=258;const bc=BG.getContext('2d');let x0=0,z0=0;
+const sy=row=>row*2,S=1.34;
 function normals(l){const Y=(x,z)=>l[(Math.max(0,Math.min(128,z))*129+Math.max(0,Math.min(128,x)))*3+1];for(let z=0,i=0;z<129;z++)for(let x=0;x<129;x++,i+=4){const y=Y(x,z);nm[i]=Y(x-1,z)-Y(x+1,z);nm[i+1]=3;nm[i+2]=Y(x,z-1)-Y(x,z+1);let occ=0;for(const r of[1,3])for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])occ+=Math.max(0,Math.min(1,(Y(x+a*r,z+b*r)-y)/(r*1.5)));nm[i+3]=1-Math.min(.6,occ*.22)}g.bindBuffer(34962,nb);g.bufferSubData(34962,0,nm)}
 // base map, repainted when the terrain window moves: relief, contour lines, woods, rocks and the whole trail
-function paint(l){x0=l[0];z0=l[2];bc.fillStyle='#0d1c18';bc.fillRect(0,0,258,180);const Y=i=>l[i*3+1];
+function paint(l){x0=l[0];z0=l[2];bc.fillStyle='#0d1c18';bc.fillRect(0,0,258,258);const Y=i=>l[i*3+1];
 for(let r=0;r<129;r++)for(let x=0;x<129;x++){const i=r*129+x,h=Y(i),up=i>129?Y(i-130):h,sh=1+Math.max(-.4,Math.min(.4,(h-up)*.35));
 let c=h<7.6?[34,96,150]:h<8?[64,140,182]:h<8.8?[214,192,134]:h<19?[126,168,78]:h<27?[154,160,82]:h<33?[158,132,88]:h<36?[140,130,122]:[238,242,248];
 const line=h>=9&&x&&(Math.floor(h/4)!=Math.floor(Y(i-1)/4)||r&&Math.floor(h/4)!=Math.floor(Y(i-129)/4))?.78:1,k=sh*line;
@@ -190,7 +191,7 @@ const pine=col=>(x,y,s)=>{bc.fillStyle=col;bc.beginPath();bc.moveTo(x,y-3.2*s);b
 bc.globalAlpha=.5;for(const n of[0,5,9,12])spot(n,dot('#24603a',2.6));for(const n of[1,6,7,10])spot(n,dot('#3f7d31',2.6));for(const n of[8,11])spot(n,dot('#b08a34',2.4));bc.globalAlpha=1;
 spot(2,(x,y,s)=>{if(s>1.3)dot('#a3a5a8',1.3)(x,y,s)});
 bc.lineJoin=bc.lineCap='round';for(const[col,w]of[['#3a2410',7],['#f2d494',4]]){bc.strokeStyle=col;bc.lineWidth=w;bc.beginPath();for(let i=0;i<13;i++){const x=(route[i*2]-x0)/.75,y=sy((route[i*2+1]-z0)/1.5);i?bc.lineTo(x,y):bc.moveTo(x,y)}bc.stroke()}}
-function map(ex,ez,yaw,found,T){mc.drawImage(BG,0,0);const raw=(x,z)=>[(x-x0)/.75,sy((z-z0)/1.5)],at=(x,z)=>{const[a,b]=raw(x,z);return[Math.max(9,Math.min(249,a)),Math.max(12,Math.min(170,b))]};
+function map(ex,ez,yaw,found,T){const px=(ex-x0)/.75,pz=sy((ez-z0)/1.5);mc.fillStyle='#0d1c18';mc.fillRect(0,0,258,180);mc.drawImage(BG,129-px*S,90-pz*S,258*S,258*S);const raw=(x,z)=>[129+((x-x0)/.75-px)*S,90+(sy((z-z0)/1.5)-pz)*S],at=(x,z)=>{const[a,b]=raw(x,z);return[Math.max(9,Math.min(249,a)),Math.max(12,Math.min(170,b))]};
 // the way to walk now: a moving dashed line to the next flag
 if(found<12){mc.strokeStyle='#fff36b';mc.lineWidth=3;mc.setLineDash([6,5]);mc.lineDashOffset=-T*14;mc.beginPath();mc.moveTo(...raw(ex,ez));mc.lineTo(...raw(route[found*2+2],route[found*2+3]));mc.stroke();mc.setLineDash([])}
 mc.font='bold 9px system-ui';mc.textAlign='center';mc.textBaseline='middle';
@@ -270,9 +271,10 @@ for(let i=0;i<14;i++){const r=9+i%5*4,A=T*(.25+i%3*.06)+i*1.9,m=birds[Math.sin(T
 function setGfx(){$('gfx').textContent='Graphics: '+(high?'high':'low')}
 $('gfx').onclick=()=>{high=!high;dirty=true;try{localStorage.setItem('advenroam-gfx',high?'high':'low')}catch(_){}setGfx()};setGfx();
 // draws the world with whichever program is bound; pass 0 = camera, 1 = sun depth, 2 = water reflection
-function world(P,pass,items){const u=P.u;g.uniform1f(u('Z'),pass);g.uniform1f(u('R'),0);g.uniform3f(u('L'),0,0,0);
+let PX=0,PZ=0;
+function world(P,pass,items){const u=P.u;g.uniform1f(u('Z'),pass);g.uniform1f(u('R'),0);g.uniform3f(u('L'),0,0,0);g.uniform2f(u('PP'),PX,PZ);
 g.vertexAttrib4f(2,0,0,0,1);g.uniform1f(u('W'),0);g.uniform1f(u('K'),1);g.bindVertexArray(tv);g.drawElements(4,ixN,5123,0);
-meshes.forEach((m,i)=>{if(pass==1&&(i==3||i==5||i==6||i>9)||pass==2&&i==3)return;g.uniform1f(u('K'),0);g.uniform1f(u('W'),i==3?4:i==2||i==4?0:1);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});
+meshes.forEach((m,i)=>{if(pass==1&&(i==3||i==5||i==6||i>9)||pass==2&&i==3)return;g.uniform1f(u('K'),0);g.uniform1f(u('W'),i==3?4:i==2||i==4?0:1);g.uniform1i(u('LD'),[0,1,7,8,9].includes(i)?1:[5,6,10,11,12].includes(i)?2:0);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});g.uniform1i(u('LD'),0);
 g.uniform1f(u('W'),0);for(const it of items){g.uniform1f(u('K'),it.k);g.uniform1f(u('R'),it.r);g.uniform3f(u('L'),it.a,it.piv,it.px||0);g.vertexAttrib4f(2,it.x,it.y,it.z,it.s);g.bindVertexArray(it.m.v);g.drawArrays(4,0,it.m.n)}
 g.uniform1f(u('R'),0);g.uniform3f(u('L'),0,0,0)}
 function skyDraw(o,pass){const u=main_.u;g.uniform1f(u('Z'),pass);g.uniform1f(u('K'),3);g.uniform3f(u('RT'),o[8],o[12],o[16]);g.uniform3f(u('UP'),o[9],o[13],o[17]);g.uniform3f(u('FW'),o[11],o[15],o[19]);g.bindVertexArray(sv);g.drawArrays(4,0,3)}
@@ -301,7 +303,7 @@ if(!playing){f=s=run=jmp=ly=0;if(started)lx=0}
 const go=playing&&(fine||innerWidth>=innerHeight);if(!go)f=s=run=jmp=0;
 W_.update(go?dt:0,f,s,run,jmp,lx,ly,size());jmp=lx=ly=0;
 const o=view(0),[ex,ey,ez,T,found,dist,bear,rebuilt]=o;
-if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3,5,6,7,8,9,10,11,12].forEach(inst);land=view(1).slice();normals(land);paint(land)}inst(4);map(o[27],o[29],Math.atan2(o[16],o[8]),found,T);
+if(rebuilt||first){first=0;g.bindBuffer(34962,tb);g.bufferSubData(34962,0,view(1));[0,1,2,3,5,6,7,8,9,10,11,12].forEach(inst);land=view(1).slice();normals(land);paint(land)}inst(4);PX=o[27];PZ=o[29];map(o[27],o[29],Math.atan2(o[16],o[8]),found,T);
 $('s').textContent='Checkpoint '+found+' of 12\nHeight '+Math.round(o[25])+' m · Walked '+Math.round(o[26])+' m\nStamina '+Math.round(o[24]*100)+'%';$('b').style.width=o[24]*100+'%';
 if(found<12){$('a').style.transform=`rotate(${bear}rad)`;$('d').textContent=Math.round(dist)+' m to the next flag'}else if(!done){done=1;$('d').textContent='Summit reached! Time: '+Math.round(T)+' s';$('a').textContent=''}
 if(T>12)$('t').textContent='';

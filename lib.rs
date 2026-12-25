@@ -238,8 +238,10 @@ impl Game {
             } else if q < 0.68 && y < 32.0 {
                 let kind = rnd(gi, gj, 20);
                 let k = if y < 19.0 && q < 0.24 { [1, 7, 8][(kind * 2.99) as usize] } else if kind > 0.7 { 9 } else { 0 };
-                let lod = if (a - cx).hypot(b - cz) < 34.0 { 0 } else if k < 2 { 5 } else { 3 };
-                self.inst[k + lod].extend_from_slice(&[a, y - 0.2, b, s]);
+                // both detail levels overlap in a band, so the page can fade between them
+                let d = (a - cx).hypot(b - cz);
+                if d < 46.0 { self.inst[k].extend_from_slice(&[a, y - 0.2, b, s]); }
+                if d >= 19.0 { self.inst[k + if k < 2 { 5 } else { 3 }].extend_from_slice(&[a, y - 0.2, b, s]); }
                 self.trees.push([a, b, 0.22 * s]);
             } else if q > 0.93 {
                 self.inst[2].extend_from_slice(&[a, y - 0.1, b, s * 1.3]);
