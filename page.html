@@ -26,6 +26,21 @@
 .touch #how{border-radius:18px;background:#ffffff14}
 @media(orientation:landscape){.touch #mb{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:32px;align-items:center}.touch #mb h1{grid-column:1;grid-row:1/3;align-self:end}.touch #mb p{grid-column:1;grid-row:3/5;align-self:start}.touch #mb button{grid-column:2}.touch #play{grid-row:1}.touch #snd{grid-row:2}.touch #cam{grid-row:3}.touch #gfx{grid-row:4}.touch #help{grid-row:5}.touch #how{grid-column:1/3}.touch #mb h1{grid-row:1/4}.touch #mb p{grid-row:4/6}.touch #m button{margin:4px 0;padding:9px}}
 @media(orientation:portrait){.touch.play #r{display:flex;position:fixed;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#07140ff2;font-size:18px;text-align:center;padding:24px}#r button{padding:10px 22px;border-radius:99px;border:1px solid #fff4;background:#ffffff1a;color:#fff;font:inherit;font-size:14px}}
+/* liquid glass */
+body #u,body #t,body #j,body #pz,body #st,body #mm,body #how,body #m button,body #r button{
+background:linear-gradient(135deg,rgba(255,255,255,.24),rgba(255,255,255,.06) 55%,rgba(255,255,255,.14))!important;
+-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);
+border:1px solid rgba(255,255,255,.38)!important;
+box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -1px 1px rgba(255,255,255,.18),0 8px 28px rgba(0,0,0,.28)!important;
+text-shadow:0 1px 3px rgba(0,0,0,.6)}
+body #u,body #mm,body #how{border-radius:16px!important}
+body #t,body #j,body #pz,body #m button,body #r button{border-radius:12px!important}
+body.touch #j{width:96px;height:60px}
+body.touch.play #pz{width:56px;height:40px}
+body.touch #st{border-radius:22px}
+body.touch #st i{border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));box-shadow:inset 0 1px 1px #fff,0 4px 14px rgba(0,0,0,.35)}
+body #m #play{background:linear-gradient(135deg,rgba(125,221,111,.85),rgba(52,211,153,.6))!important;color:#fff}
+body #j:active,body #m button:active{filter:brightness(1.35)}
 </style>
 <canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=j>Jump</button><button id=pz aria-label=Pause>II</button><div id=st><i></i></div><div id=r><b>Turn your phone sideways</b><span>Switch off rotation lock if the screen stays upright.</span><button id=rm>Back to menu</button></div>
 <div id=m><div id=mb><h1>AdvenRoam</h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=gfx>Graphics</button><button id=help>How to play</button><div id=how hidden></div></div></div>
