@@ -2,7 +2,7 @@ name: Build game
 on:
   push:
     branches: [main]
-    paths: [lib.rs, page.html]
+    paths: [lib.rs, page.html, patch.py]
   workflow_dispatch:
 permissions:
   contents: write
