@@ -58,9 +58,11 @@ body #m #how{white-space:pre-line}
 body #m #mb h1{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-weight:900;letter-spacing:.01em;line-height:1.2;
 background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .16 0 0 0 0 .09 0 0 0 2.4 -.9'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(180deg,#fff 30%,#f3d9a8 62%,#b98552)!important;
 -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 3px 2px rgba(0,0,0,.55))}
+body #m #mb h1 em{font-style:normal;background:linear-gradient(180deg,#f4fff4 30%,#bfe8bd 62%,#6faa72);
+-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
 </style>
 <canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=j>Jump</button><button id=pz aria-label=Pause>II</button><div id=st><i></i></div><div id=r><b>Turn your phone sideways</b><span>Switch off rotation lock if the screen stays upright.</span><button id=rm>Back to menu</button></div>
-<div id=m><div id=mb><h1>AdvenRoam</h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=gfx>Graphics</button><button id=help>How to play</button><div id=how hidden></div></div></div>
+<div id=m><div id=mb><h1>Adven<em>Roam</em></h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=gfx>Graphics</button><button id=help>How to play</button><div id=how hidden></div></div></div>
 <script>
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
