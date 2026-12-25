@@ -82,7 +82,7 @@ fn pine(a: &mut Vec<f32>) {
 fn rock(a: &mut Vec<f32>) {
     let point = |i: usize, j: usize| {
         let (u, v) = ((i % 14) as f32 / 14.0 * 6.2832, j as f32 / 8.0 * 3.1416);
-        let bump = if j == 0 || j == 8 { 1.0 } else { 0.78 + 0.4 * h01((i % 14) as i32, j as i32) };
+        let bump = if j == 0 || j == 8 { 1.0 } else { 0.93 + 0.12 * h01((i % 14) as i32, j as i32) };
         [u.cos() * v.sin() * 0.85 * bump, 0.2 - v.cos() * 0.6 * bump, u.sin() * v.sin() * 0.75 * bump]
     };
     for j in 0..8 { for i in 0..14 {
@@ -91,15 +91,27 @@ fn rock(a: &mut Vec<f32>) {
         tri(a, col, [point(i, j), point(i + 1, j + 1), point(i, j + 1)]);
     } }
 }
+/// A soft rounded clump, darker underneath and lighter on top.
+fn puff(a: &mut Vec<f32>, o: V, rx: f32, ry: f32, c: V, n: usize, m: usize) {
+    let p = |i: usize, j: usize| {
+        let (u, v) = (i as f32 / n as f32 * 6.2832, j as f32 / m as f32 * 3.1416);
+        [o[0] + u.cos() * v.sin() * rx, o[1] - v.cos() * ry, o[2] + u.sin() * v.sin() * rx]
+    };
+    for j in 0..m { for i in 0..n {
+        let col = c.map(|x| x * (0.8 + 0.45 * j as f32 / m as f32));
+        tri(a, col, [p(i, j), p(i + 1, j), p(i + 1, j + 1)]);
+        tri(a, col, [p(i, j), p(i + 1, j + 1), p(i, j + 1)]);
+    } }
+}
 fn meshes() -> [Vec<f32>; 13] {
     let mut m: [Vec<f32>; 13] = Default::default();
     let bark = [0.3, 0.2, 0.12];
     let crown = [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9], [0.2, 2.6, -0.9, 0.8]];
     cone(&mut m[0], 0.0, 0.26, 5.6, bark, 10, 0.05);
-    pine(&mut m[0]);
+    for k in 0..5 { let f = k as f32; puff(&mut m[0], [0.0, 1.9 + f * 0.95, 0.0], 1.55 - f * 0.27, 0.78, [0.07, 0.34 + f * 0.04, 0.19], 12, 7); }
     cone(&mut m[1], 0.0, 0.3, 3.5, bark, 10, 0.14);
     for (i, b) in crown.iter().enumerate() {
-        leaves(&mut m[1], [b[0], b[1] + 0.9, b[2]], b[3], [0.24 + i as f32 * 0.025, 0.43, 0.12], 230, i as i32);
+        puff(&mut m[1], [b[0], b[1] + 0.9, b[2]], b[3], b[3] * 0.85, [0.3 + i as f32 * 0.035, 0.55, 0.1], 12, 7);
     }
     rock(&mut m[2]);
     for i in 0..12 {
@@ -111,14 +123,15 @@ fn meshes() -> [Vec<f32>; 13] {
         tri(&mut m[3], col.map(|v| v * 0.8), [a, b, mid]);
         tri(&mut m[3], col, [a, mid, [x * 2.6, h, z * 2.6]]);
     }
+    puff(&mut m[3], [0.1, 0.5, 0.06], 0.07, 0.05, [1.0, 0.4, 0.6], 5, 3);
     cone(&mut m[4], 0.0, 0.07, 3.0, [0.4, 0.3, 0.2], 8, 0.05);
     tri(&mut m[4], [0.9, 0.16, 0.1], [[0.0, 3.0, 0.0], [1.2, 2.65, 0.0], [0.0, 2.3, 0.0]]);
     // cheap versions of the two trees for the distance
     cone(&mut m[5], 0.0, 0.26, 3.4, bark, 5, 0.1);
-    for k in 0..5 { let f = k as f32; cone(&mut m[5], 1.0 + f * 0.9, 1.55 - f * 0.25, 2.7 + f * 0.95, [0.06 + f * 0.012, 0.22 + f * 0.022, 0.12], 8, 0.0); }
+    for k in 0..5 { let f = k as f32; puff(&mut m[5], [0.0, 1.9 + f * 0.95, 0.0], 1.55 - f * 0.27, 0.78, [0.07, 0.34 + f * 0.04, 0.19], 7, 4); }
     cone(&mut m[6], 0.0, 0.28, 3.1, bark, 5, 0.15);
     for (i, b) in crown.iter().enumerate() {
-        blob(&mut m[6], [b[0], b[1] + 0.9, b[2]], b[3], [0.24 + i as f32 * 0.025, 0.43, 0.12]);
+        puff(&mut m[6], [b[0], b[1] + 0.9, b[2]], b[3], b[3] * 0.85, [0.3 + i as f32 * 0.035, 0.55, 0.1], 7, 4);
     }
     // birch (7), autumn maple (8), tall spruce (9); 10..=12 are their distant versions
     let white = [0.82, 0.8, 0.74];
@@ -129,12 +142,12 @@ fn meshes() -> [Vec<f32>; 13] {
         cone(&mut m[i + 1], 0.0, 0.34, 3.0, bark, if hi { 10 } else { 4 }, 0.16);
         for (k, b) in [[0.0, 3.9, 0.0, 0.9], [0.4, 4.7, 0.2, 0.7], [-0.4, 4.4, -0.3, 0.7]].iter().enumerate() {
             let c = [0.46, 0.6 + k as f32 * 0.03, 0.16];
-            if hi { leaves(&mut m[i], [b[0], b[1], b[2]], b[3], c, 130, 20 + k as i32); } else { blob(&mut m[i], [b[0], b[1], b[2]], b[3], c); }
+            if hi { puff(&mut m[i], [b[0], b[1], b[2]], b[3], b[3] * 0.9, c, 11, 7); } else { blob(&mut m[i], [b[0], b[1], b[2]], b[3], c); }
         }
         for (k, b) in crown.iter().enumerate() {
             let c = [0.74, 0.3 + k as f32 * 0.06, 0.07];
             let o = [b[0] * 1.15, b[1] + 0.8, b[2] * 1.15];
-            if hi { leaves(&mut m[i + 1], o, b[3], c, 190, 30 + k as i32); } else { blob(&mut m[i + 1], o, b[3], c); }
+            if hi { puff(&mut m[i + 1], o, b[3], b[3] * 0.85, c, 11, 7); } else { blob(&mut m[i + 1], o, b[3], c); }
         }
         cone(&mut m[i + 2], 0.0, 0.24, 6.0, bark, if hi { 8 } else { 4 }, 0.05);
         let tiers = if hi { 9 } else { 4 };
