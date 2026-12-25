@@ -41,6 +41,14 @@ body.touch #st{border-radius:22px}
 body.touch #st i{border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));box-shadow:inset 0 1px 1px #fff,0 4px 14px rgba(0,0,0,.35)}
 body #m #play{background:linear-gradient(135deg,rgba(125,221,111,.85),rgba(52,211,153,.6))!important;color:#fff}
 body #j:active,body #m button:active{filter:brightness(1.35)}
+/* menu: plain glass */
+body #m #mb button,body #m #mb #play{
+background:linear-gradient(135deg,rgba(255,255,255,.24),rgba(255,255,255,.06) 55%,rgba(255,255,255,.14))!important;
+border:1px solid rgba(255,255,255,.38)!important;border-radius:12px!important;color:#fff!important;
+box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -1px 1px rgba(255,255,255,.18),0 8px 28px rgba(0,0,0,.28)!important}
+body #m #mb h1{background:none!important;color:#fff!important;-webkit-text-fill-color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.5)}
+body #m button{-webkit-tap-highlight-color:transparent}
+body #m{background:rgba(8,16,20,.38)!important}
 </style>
 <canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=j>Jump</button><button id=pz aria-label=Pause>II</button><div id=st><i></i></div><div id=r><b>Turn your phone sideways</b><span>Switch off rotation lock if the screen stays upright.</span><button id=rm>Back to menu</button></div>
 <div id=m><div id=mb><h1>AdvenRoam</h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=gfx>Graphics</button><button id=help>How to play</button><div id=how hidden></div></div></div>
