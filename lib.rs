@@ -14,7 +14,7 @@ fn noise(x: f32, z: f32) -> f32 {
 }
 fn height(x: f32, z: f32) -> f32 {
     // low hills in the south rise gradually into high ones to the north
-    let p = (-z / 320.0).clamp(0.0, 1.0);
+    let p = (-z / 540.0).clamp(0.0, 1.0);
     let hill = (noise(x / 45.0, z / 45.0) - 0.45) * (4.0 + 16.0 * p) + noise(x / 16.0, z / 16.0) * (1.5 + 3.0 * p) + noise(x / 5.0, z / 5.0) * 0.7;
     let mut h = 10.5 + 26.0 * p * p.sqrt() + hill;
     // one winding river of uneven width, and a few irregular pools
@@ -156,7 +156,7 @@ impl Game {
         let mut x = 0.0;
         while height(x, 0.0) < 9.5 || height(x, 0.0) > 24.0 { x += 3.0; }
         let mut route = vec![(x, 0.0)];
-        for i in 0..7 {
+        for i in 0..12 {
             // each checkpoint is further north, taking the gentlest of five ways
             let p = route[route.len() - 1];
             let z = -55.0 - 47.0 * i as f32;
@@ -333,8 +333,8 @@ static mut G: Option<Game> = None;
 fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
 #[no_mangle]
 pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
-static mut TRAIL: [f32; 16] = [0.0; 16];
-/// Start and the seven checkpoints as x, z pairs.
+static mut TRAIL: [f32; 26] = [0.0; 26];
+/// Start and the twelve checkpoints as x, z pairs.
 #[no_mangle]
 pub extern "C" fn trail() -> *const f32 {
     let g = game();
