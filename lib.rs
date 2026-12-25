@@ -91,8 +91,8 @@ fn rock(a: &mut Vec<f32>) {
         tri(a, col, [point(i, j), point(i + 1, j + 1), point(i, j + 1)]);
     } }
 }
-fn meshes() -> [Vec<f32>; 7] {
-    let mut m: [Vec<f32>; 7] = Default::default();
+fn meshes() -> [Vec<f32>; 13] {
+    let mut m: [Vec<f32>; 13] = Default::default();
     let bark = [0.3, 0.2, 0.12];
     let crown = [[0.0, 3.0, 0.0, 1.4], [0.9, 2.5, 0.3, 0.9], [-0.8, 2.7, -0.4, 1.0], [0.1, 3.9, 0.1, 0.9], [0.2, 2.6, -0.9, 0.8]];
     cone(&mut m[0], 0.0, 0.26, 5.6, bark, 10, 0.05);
@@ -120,13 +120,36 @@ fn meshes() -> [Vec<f32>; 7] {
     for (i, b) in crown.iter().enumerate() {
         blob(&mut m[6], [b[0], b[1] + 0.9, b[2]], b[3], [0.24 + i as f32 * 0.025, 0.43, 0.12]);
     }
+    // birch (7), autumn maple (8), tall spruce (9); 10..=12 are their distant versions
+    let white = [0.82, 0.8, 0.74];
+    for (hi, lo) in [(true, false), (false, true)] {
+        let i = if lo { 10 } else { 7 };
+        cone(&mut m[i], 0.0, 0.17, 4.6, white, if hi { 8 } else { 4 }, 0.07);
+        if hi { for k in 0..5 { cone(&mut m[i], 0.6 + k as f32 * 0.62, 0.165 - k as f32 * 0.012, 0.68 + k as f32 * 0.62, [0.16, 0.14, 0.12], 8, 0.155 - k as f32 * 0.012); } }
+        cone(&mut m[i + 1], 0.0, 0.34, 3.0, bark, if hi { 10 } else { 4 }, 0.16);
+        for (k, b) in [[0.0, 3.9, 0.0, 0.9], [0.4, 4.7, 0.2, 0.7], [-0.4, 4.4, -0.3, 0.7]].iter().enumerate() {
+            let c = [0.46, 0.6 + k as f32 * 0.03, 0.16];
+            if hi { leaves(&mut m[i], [b[0], b[1], b[2]], b[3], c, 130, 20 + k as i32); } else { blob(&mut m[i], [b[0], b[1], b[2]], b[3], c); }
+        }
+        for (k, b) in crown.iter().enumerate() {
+            let c = [0.74, 0.3 + k as f32 * 0.06, 0.07];
+            let o = [b[0] * 1.15, b[1] + 0.8, b[2] * 1.15];
+            if hi { leaves(&mut m[i + 1], o, b[3], c, 190, 30 + k as i32); } else { blob(&mut m[i + 1], o, b[3], c); }
+        }
+        cone(&mut m[i + 2], 0.0, 0.24, 6.0, bark, if hi { 8 } else { 4 }, 0.05);
+        let tiers = if hi { 9 } else { 4 };
+        for k in 0..tiers {
+            let f = k as f32 / tiers as f32;
+            cone(&mut m[i + 2], 1.2 + f * 5.4, 1.15 * (1.0 - f * 0.75), 1.2 + f * 5.4 + if hi { 1.3 } else { 2.2 }, [0.04, 0.17 + f * 0.1, 0.13], if hi { 14 } else { 7 }, 0.0);
+        }
+    }
     m
 }
 
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
     start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
-    mesh: [Vec<f32>; 7], inst: [Vec<f32>; 7], land: Vec<f32>, out: [f32; 32], third: bool,
+    mesh: [Vec<f32>; 13], inst: [Vec<f32>; 13], land: Vec<f32>, out: [f32; 32], third: bool,
 }
 impl Game {
     fn new() -> Game {
@@ -213,8 +236,9 @@ impl Game {
             if y < 9.0 || y > 48.0 { continue; }
             if near(a, b) || path(a, b, 3.2) {
             } else if q < 0.68 && y < 32.0 {
-                let k = if y < 17.0 && q < 0.14 { 1 } else { 0 };
-                let lod = if (a - cx).hypot(b - cz) < 34.0 { 0 } else { 5 };
+                let kind = rnd(gi, gj, 20);
+                let k = if y < 19.0 && q < 0.24 { [1, 7, 8][(kind * 2.99) as usize] } else if kind > 0.7 { 9 } else { 0 };
+                let lod = if (a - cx).hypot(b - cz) < 34.0 { 0 } else if k < 2 { 5 } else { 3 };
                 self.inst[k + lod].extend_from_slice(&[a, y - 0.2, b, s]);
                 self.trees.push([a, b, 0.22 * s]);
             } else if q > 0.93 {
@@ -322,6 +346,6 @@ pub extern "C" fn trail() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn set_view(third: i32) { game().third = third != 0 }
 #[no_mangle]
-pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=8 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 9].as_ptr() } }
+pub extern "C" fn ptr(k: usize) -> *const f32 { let g = game(); match k { 0 => g.out.as_ptr(), 1 => g.land.as_ptr(), 2..=14 => g.mesh[k - 2].as_ptr(), _ => g.inst[k - 15].as_ptr() } }
 #[no_mangle]
-pub extern "C" fn len(k: usize) -> usize { let g = game(); match k { 0 => g.out.len(), 1 => g.land.len(), 2..=8 => g.mesh[k - 2].len(), _ => g.inst[k - 9].len() } }
+pub extern "C" fn len(k: usize) -> usize { let g = game(); match k { 0 => g.out.len(), 1 => g.land.len(), 2..=14 => g.mesh[k - 2].len(), _ => g.inst[k - 15].len() } }
