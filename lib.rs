@@ -162,7 +162,7 @@ fn meshes() -> [Vec<f32>; 13] {
 struct Game {
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
     start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
-    mesh: [Vec<f32>; 13], inst: [Vec<f32>; 13], land: Vec<f32>, out: [f32; 32], third: bool,
+    mesh: [Vec<f32>; 13], inst: [Vec<f32>; 13], land: Vec<f32>, out: [f32; 32], third: bool, fly: bool,
 }
 impl Game {
     fn new() -> Game {
@@ -182,7 +182,7 @@ impl Game {
         }
         let start = route.remove(0);
         Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
-            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32], third: false }
+            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32], third: false, fly: false }
     }
     fn build(&mut self, cx: f32, cz: f32) {
         for (i, v) in self.land.chunks_mut(3).enumerate() {
@@ -300,8 +300,18 @@ impl Game {
         self.vy -= 18.0 * dt;
         let mut y = self.p[1] + self.vy * dt;
         if y < ground { y = ground; self.vy = 0.0; }
+        if self.fly {
+            // nose follows the view; W and S set the speed, A and D turn
+            self.yaw += s * dt * 1.4;
+            let v = (16.0 + 9.0 * f) * dt;
+            let (a, b) = self.yaw.sin_cos();
+            x = self.p[0] + a * self.pit.cos() * v;
+            z = self.p[2] - b * self.pit.cos() * v;
+            y = (self.p[1] + self.pit.sin() * v).max(height(x, z).max(8.0) + 2.0).min(90.0);
+            self.vy = 0.0;
+        }
         self.p = [x, y, z];
-        self.walked += (x - ox).hypot(z - oz);
+        if !self.fly { self.walked += (x - ox).hypot(z - oz); }
         let c = ((x / 12.0).round() * 12.0, (z / 12.0).round() * 12.0);
         let rebuilt = self.center != Some(c);
         if rebuilt { self.center = Some(c); self.build(c.0, c.1); }
@@ -310,23 +320,24 @@ impl Game {
         if let Some(&q) = self.route.get(self.next) {
             best = (q.0 - x).hypot(q.1 - z);
             bearing = (q.0 - x).atan2(z - q.1) - self.yaw;
-            if best < 3.0 { self.next += 1; self.stamina = 1.0; }
+            if best < 3.0 && !self.fly { self.next += 1; self.stamina = 1.0; }
             self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1), q.1, 1.6]);
         }
         let found = self.next;
-        let bob = if moving { (self.walked * 3.2).sin() * 0.06 } else { 0.0 };
+        let bob = if moving && !self.fly { (self.walked * 3.2).sin() * 0.06 } else { 0.0 };
         self.out[24..27].copy_from_slice(&[self.stamina, y - 7.0, self.walked]);
         self.out[27..31].copy_from_slice(&[x, y, z, self.yaw]);
+        self.out[31] = self.pit;
         let (sp, cp) = self.pit.sin_cos();
         let mut e = [x, y + 1.7 + bob, z];
-        if self.third {
+        if self.third || self.fly {
             // pull back from the head, stopping short of any tree trunk
             let head = [x, y + 1.9, z];
             let mut d = 0.0;
-            while d < 4.0 {
+            while d < if self.fly { 9.0 } else { 4.0 } {
                 let n = d + 0.25;
                 let (a, b) = (head[0] - sy * cp * n, head[2] + cy * cp * n);
-                if self.trees.iter().any(|t| (a - t[0]).hypot(b - t[1]) < t[2] + 0.35) { break; }
+                if !self.fly && self.trees.iter().any(|t| (a - t[0]).hypot(b - t[1]) < t[2] + 0.35) { break; }
                 d = n;
             }
             e = [head[0] - sy * cp * d, head[1] - sp * d, head[2] + cy * cp * d];
@@ -345,6 +356,13 @@ impl Game {
     }
 }
 static mut G: Option<Game> = None;
+#[no_mangle]
+pub extern "C" fn set_fly(on: i32) {
+    let g = game();
+    g.fly = on != 0;
+    g.vy = 0.0;
+    if g.fly { g.p[1] += 10.0; g.pit = 0.12; }
+}
 fn game() -> &'static mut Game { unsafe { G.get_or_insert_with(Game::new) } }
 #[no_mangle]
 pub extern "C" fn update(dt: f32, f: f32, s: f32, run: i32, jump: i32, lx: f32, ly: f32, aspect: f32) { game().update(dt, f, s, run != 0, jump != 0, lx, ly, aspect) }
