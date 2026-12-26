@@ -60,8 +60,9 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
 -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 3px 2px rgba(0,0,0,.55))}
 body #m #mb h1 em{font-style:normal;background:linear-gradient(180deg,#f4fff4 30%,#bfe8bd 62%,#6faa72);
 -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+#fb{position:fixed;right:20px;bottom:calc(112px + env(safe-area-inset-bottom,0px));width:96px;height:48px;border-radius:12px;border:1px solid #fff6;color:#fff;font:700 15px system-ui;text-shadow:0 1px 3px #0009;touch-action:none;background:linear-gradient(135deg,#ffffff3d,#ffffff0f);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 </style>
-<canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=j>Jump</button><button id=pz aria-label=Pause>II</button><div id=st><i></i></div><div id=r><b>Turn your phone sideways</b><span>Switch off rotation lock if the screen stays upright.</span><button id=rm>Back to menu</button></div>
+<canvas></canvas><div id=u><div id=s></div><div class=bar><i id=b></i></div><span id=a>↑</span><span id=d></span></div><div id=t></div><button id=fb>✈ Fly</button><button id=j>Jump</button><button id=pz aria-label=Pause>II</button><div id=st><i></i></div><div id=r><b>Turn your phone sideways</b><span>Switch off rotation lock if the screen stays upright.</span><button id=rm>Back to menu</button></div>
 <div id=m><div id=mb><h1>Adven<em>Roam</em></h1><p>Follow the red flags to the summit</p><button id=play disabled>Loading…</button><button id=snd>Sound: on</button><button id=cam>View</button><button id=gfx>Graphics</button><button id=help>How to play</button><div id=how hidden></div></div></div>
 <script>
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -287,6 +288,14 @@ function hiker(items,px,py,pz,yaw,dt,air){if(face==null){face=yaw-1.57;lpx=px;lp
 if(v>.3){const t=Math.atan2(dz,dx);face+=Math.atan2(Math.sin(t-face),Math.cos(t-face))*Math.min(1,dt*10);swing+=v*dt*2.4}
 const a=air?.5:Math.sin(swing)*Math.min(.8,v*.14);
 for(const[m,ang,piv]of[[torso,0,0],[legs[0],a,.88],[legs[1],-a,.88],[arms[0],-a*.8,1.4],[arms[1],a*.8,1.4]])items.push({m,k:4,r:face,a:ang,piv,x:px,y:py,z:pz,s:1})}
+let fly=0;
+const plane=model(a=>{const red=[.85,.1,.07],white=[.93,.93,.9],blue=[.07,.27,.46],dark=[.1,.1,.12];
+oval(a,0,0,0,3.4,.8,.8,red);oval(a,.45,.34,0,.9,.42,.55,blue);oval(a,1.68,0,0,.35,.4,.4,white);box(a,1.88,0,0,.05,1.5,.14,dark);
+box(a,.25,.08,0,.9,.1,5.2,white);box(a,.25,.09,2.5,.9,.12,.3,red);box(a,.25,.09,-2.5,.9,.12,.3,red);
+box(a,-1.5,.08,0,.55,.08,1.8,white);box(a,-1.55,.5,0,.55,.8,.08,white);
+for(const z of[-.55,.55]){box(a,.5,-.45,z,.08,.5,.08,dark);oval(a,.5,-.72,z,.4,.4,.14,dark)}});
+function toggleFly(){fly^=1;W_.set_fly(fly);$('fb').textContent=fly?'Land':'✈ Fly'}
+$('fb').onpointerdown=toggleFly;addEventListener('keydown',e=>{if(playing&&e.code=='KeyF'&&!e.repeat)toggleFly()});
 function setView(){W_.set_view(third);$('cam').textContent='View: '+(third?'third person':'first person')}
 function toggleView(){third^=1;setView()}
 $('cam').onclick=toggleView;setView();
@@ -354,7 +363,7 @@ if(A){const t=A.currentTime,gust=.5+.5*Math.sin(t*.23)*Math.sin(t*.071+2);wind.v
 if(found>flags){flags=found;[523,659,784,1047].forEach((h,i)=>tone(h,h,i*.12,.45,.18))}
 if(playing&&o[24]<.35&&(breath-=dt)<0){breath=1;hiss('bandpass',700,.12,0,.35);hiss('bandpass',500,.09,.45,.4)}
 if(playing&&hi<27&&Math.random()<dt*.35){const h=2000+Math.random()*2600,pan=Math.random()*2-1,m=2+Math.random()*5|0,up=Math.random()<.5?1.4:.75;for(let i=0;i<m;i++)tone(h*(1+Math.random()*.1),h*up,i*.13,.09,.025,pan)}
-const items=[];wildlife(items,playing?dt:0,o[27],ey,o[29],T);if(third)hiker(items,o[27],o[28],o[29],o[30],playing?dt:0,up);
+const items=[];wildlife(items,playing?dt:0,o[27],ey,o[29],T);if(fly)items.push({m:plane,k:4,r:o[30]-1.5708,a:o[31],piv:0,x:o[27],y:o[28],z:o[29],s:1});else if(third)hiker(items,o[27],o[28],o[29],o[30],playing?dt:0,up);
 render(o,items);
 requestAnimationFrame(frame)}
 $('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(frame)})().catch(e=>{document.getElementById('m').hidden=true;document.getElementById('t').textContent='This browser could not start the game: '+e.message});
