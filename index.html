@@ -156,7 +156,9 @@ function noiseTexture(){const n=256,field=seed=>{const a=new Float32Array(n*n);l
 for(let y=0;y<n;y++)for(let x=0;x<n;x++){const fx=x*cells/n,fy=y*cells/n,i=fx|0,j=fy|0,u=(fx-i)**2*(3-2*(fx-i)),w=(fy-j)**2*(3-2*(fy-j)),q=(p,r)=>G[(r%cells)*cells+p%cells];a[y*n+x]+=amp*((q(i,j)*(1-u)+q(i+1,j)*u)*(1-w)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*w)}amp*=.55}return a};
 const H=field(1),Rg=field(9),d=new Uint8Array(n*n*4),at=(x,y)=>H[((y+n)%n)*n+(x+n)%n],cl=v=>Math.max(0,Math.min(255,v));
 for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4;d[i]=cl(128+(at(x-1,y)-at(x+1,y))*900);d[i+1]=cl(128+(at(x,y-1)-at(x,y+1))*900);d[i+2]=cl((at(x,y)-.5)*330+128);d[i+3]=cl((Rg[y*n+x]-.5)*330+128)}
-const t=g.createTexture();g.activeTexture(33985);g.bindTexture(3553,t);g.texImage2D(3553,0,32856,n,n,0,6408,5121,d);g.generateMipmap(3553);g.texParameteri(3553,10241,9987);return t}
+const t=g.createTexture();g.activeTexture(33985);g.bindTexture(3553,t);g.texImage2D(3553,0,32856,n,n,0,6408,5121,d);g.generateMipmap(3553);g.texParameteri(3553,10241,9987);
+// keeps ground detail sharp when seen at a shallow angle
+const af=g.getExtension('EXT_texture_filter_anisotropic');if(af)g.texParameterf(3553,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,g.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return t}
 const noiseTex=noiseTexture();
 const floatOK=!!g.getExtension('EXT_color_buffer_float'),X=floatOK?1:.25;
 function target(w,h,depth,samples){const fb=g.createFramebuffer();g.bindFramebuffer(36160,fb);let tex=null;const rbs=[];
@@ -176,14 +178,30 @@ const buf=(d,t=34962)=>{const b=g.createBuffer();g.bindBuffer(t,b);g.bufferData(
 let keys={},mv=null,lk=null,jmp=0,lx=0,ly=0,last=0,done=0;
 const view=k=>new Float32Array(W_.memory.buffer,W_.ptr(k),W_.len(k));
 let dirty=true;
-const size=()=>{const r=Math.min(devicePixelRatio,high?1.5:1.1),w=innerWidth*r|0,h=innerHeight*r|0;if(C.width!=w||C.height!=h||dirty){dirty=false;C.width=w;C.height=h;makeTargets(w,h)}return w/h};
+// dynamic resolution: render fewer pixels while frames are slow, more again once they recover
+let res=1,ftime=0,fcount=0,fclock=0,calm=0,patience=6,before=0,hold=0,raised=0;
+function pace(ms){if(ms>500)return;ftime+=ms;fcount++;fclock+=ms;if(fclock<2000)return;const avg=ftime/fcount,dt=fclock/1000;ftime=fcount=fclock=0;hold-=dt;
+if(before){// did the last step down help? if not, the pixels are not the problem (battery saver, slow CPU)
+ if(avg>before*.92){res=Math.min(1,res+.1);hold=60}before=0;return}
+if(avg>22){calm=0;if(raised){patience=Math.min(60,patience*2);raised=0}if(res>.65&&hold<=0){before=avg;res-=.1}}
+else{raised=0;if(avg<18&&res<.99&&(calm+=dt)>patience){res=Math.min(1,res+.1);calm=0;raised=1}}}
+const size=()=>{const r=Math.min(devicePixelRatio,high?1.5:1.1)*res,w=innerWidth*r|0,h=innerHeight*r|0;if(C.width!=w||C.height!=h||dirty){dirty=false;C.width=w;C.height=h;makeTargets(w,h)}return w/h};
 W_.update(0,0,0,0,0,0,0,size());
-const meshes=[0,1,2,3,4,5,6,7,8,9,10,11,12].map(k=>{const v=g.createVertexArray();g.bindVertexArray(v);const d=view(k+2);buf(d);att(0,3,24,0);att(1,3,24,12);const i=g.createBuffer();g.bindBuffer(34962,i);att(2,4,16,0);g.vertexAttribDivisor(2,1);return{v,i,n:d.length/6,c:0}});
+const meshes=[0,1,2,3,4,5,6,7,8,9,10,11,12].map(k=>{const v=g.createVertexArray();g.bindVertexArray(v);const d=view(k+2);buf(d);att(0,3,24,0);att(1,3,24,12);const i=g.createBuffer();g.bindBuffer(34962,i);att(2,4,16,0);g.vertexAttribDivisor(2,1);
+// a second vertex array for the instances in view; the full list is still used for shadows
+const vv=g.createVertexArray();g.bindVertexArray(vv);buf(d);att(0,3,24,0);att(1,3,24,12);const vi=g.createBuffer();g.bindBuffer(34962,vi);att(2,4,16,0);g.vertexAttribDivisor(2,1);return{v,i,vv,vi,n:d.length/6,c:0,vc:0,all:null,vis:null}});
 const nm=new Float32Array(16641*4),nb=buf(nm);
 const sv=g.createVertexArray();g.bindVertexArray(sv);buf(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]));att(0,3,12,0);
 const tv=g.createVertexArray();g.bindVertexArray(tv);const tb=buf(view(1));att(0,3,12,0);g.bindBuffer(34962,nb);att(3,4,16,0);const ix=[];for(let z=0;z<128;z++)for(let x=0;x<128;x++){const i=z*129+x;ix.push(i,i+129,i+1,i+1,i+129,i+130)}buf(new Uint16Array(ix),34963);const ixN=ix.length;
 const wv=g.createVertexArray();g.bindVertexArray(wv);buf(new Float32Array([-600,8,-600,600,8,-600,-600,8,600,600,8,600]));att(0,3,12,0);
-const inst=k=>{const o=meshes[k],d=view(k+15);g.bindBuffer(34962,o.i);g.bufferData(34962,d,35048);o.c=d.length/4};
+const inst=k=>{const o=meshes[k],d=view(k+15);g.bindBuffer(34962,o.i);g.bufferData(34962,d,35048);o.c=d.length/4;o.all=d.slice();o.vis=new Float32Array(d.length)};
+// frustum culling: keep what can be seen by the camera or in the water's reflection (sides of the view only)
+function cull(M){const reach=Math.hypot(M[0],M[4],M[8],1);
+for(const o of meshes){const d=o.all,v=o.vis;if(!d)continue;let n=0;
+for(let i=0;i<d.length;i+=4){const x=d[i],y=d[i+1],z=d[i+2],s=d[i+3],far=5*s*reach,cy=y+2.5*s,a=M[0]*x+M[8]*z+M[12],b=M[3]*x+M[11]*z+M[15],
+ seen=q=>Math.abs(a+M[4]*q)-(b+M[7]*q)<far;
+ if(seen(cy)||seen(16-cy)){v[n++]=x;v[n++]=y;v[n++]=z;v[n++]=s}}
+o.vc=n/4;g.bindBuffer(34962,o.vi);g.bufferData(34962,v.subarray(0,n),35040)}}
 let first=1;
 const route=new Float32Array(W_.memory.buffer,W_.trail(),26).slice();
 g.useProgram(main_.p);g.uniform2fv(main_.u('P'),new Float32Array(W_.memory.buffer,W_.trail(),26));
@@ -331,12 +349,12 @@ $('gfx').onclick=()=>{high=!high;dirty=true;try{localStorage.setItem('advenroam-
 let PX=0,PZ=0;
 function world(P,pass,items){const u=P.u;g.uniform1f(u('Z'),pass);g.uniform1f(u('R'),0);g.uniform3f(u('L'),0,0,0);g.uniform2f(u('PP'),PX,PZ);
 g.vertexAttrib4f(2,0,0,0,1);g.uniform1f(u('W'),0);g.uniform1f(u('K'),1);g.bindVertexArray(tv);g.drawElements(4,ixN,5123,0);
-meshes.forEach((m,i)=>{if(pass==1&&(i==3||i==5||i==6||i>9)||pass==2&&i==3)return;g.uniform1f(u('K'),0);g.uniform1f(u('W'),i==3?4:i==2||i==4?0:1);g.uniform1i(u('LD'),sp>2?0:[0,1,7,8,9].includes(i)?1:[5,6,10,11,12].includes(i)?2:0);g.bindVertexArray(m.v);g.drawArraysInstanced(4,0,m.n,m.c)});g.uniform1i(u('LD'),0);
+meshes.forEach((m,i)=>{if(pass==1&&(i==3||i==5||i==6||i>9)||pass==2&&i==3)return;g.uniform1f(u('K'),0);g.uniform1f(u('W'),i==3?4:i==2||i==4?0:1);g.uniform1i(u('LD'),sp>2?0:[0,1,7,8,9].includes(i)?1:[5,6,10,11,12].includes(i)?2:0);const n=pass==1?m.c:m.vc;if(!n)return;g.bindVertexArray(pass==1?m.v:m.vv);g.drawArraysInstanced(4,0,m.n,n)});g.uniform1i(u('LD'),0);
 g.uniform1f(u('W'),0);for(const it of items){g.uniform1f(u('K'),it.k);g.uniform1f(u('R'),it.r);g.uniform3f(u('L'),it.a,it.piv,it.px||0);g.vertexAttrib4f(2,it.x,it.y,it.z,it.s);g.bindVertexArray(it.m.v);g.drawArrays(4,0,it.m.n)}
 g.uniform1f(u('R'),0);g.uniform3f(u('L'),0,0,0)}
 function skyDraw(o,pass){const u=main_.u;g.uniform1f(u('Z'),pass);g.uniform1f(u('K'),3);g.uniform3f(u('RT'),o[8],o[12],o[16]);g.uniform3f(u('UP'),o[9],o[13],o[17]);g.uniform3f(u('FW'),o[11],o[15],o[19]);g.bindVertexArray(sv);g.drawArrays(4,0,3)}
 function render(o,items){const[ex,ey,ez,T]=o,M=o.subarray(8,24),LM=sunMatrix(o[27],o[28],o[29]);
-g.disable(3042);g.enable(2929);
+g.disable(3042);g.enable(2929);cull(M);
 g.useProgram(depth_.p);g.bindFramebuffer(36160,shadowFB);g.viewport(0,0,shadowSize,shadowSize);g.clear(256);g.uniformMatrix4fv(depth_.u('M'),false,LM);g.uniform1f(depth_.u('T'),T);g.enable(32823);g.polygonOffset(1.5,3);world(depth_,1,items);g.disable(32823);
 const u=main_.u;g.useProgram(main_.p);g.uniformMatrix4fv(u('M'),false,M);g.uniformMatrix4fv(u('LM'),false,LM);g.uniform1f(u('T'),T);g.uniform1f(u('X'),X);g.uniform1f(u('SR'),SR);g.uniform1f(u('FD'),sp>2?.0015:.0145);g.uniform1i(u('PCF'),high?12:4);g.uniform1i(u('FOG'),high?14:5);
 g.activeTexture(33984);g.bindTexture(3553,shadowTex);g.activeTexture(33985);g.bindTexture(3553,noiseTex);g.uniform1i(u('SH'),0);g.uniform1i(u('NT'),1);g.uniform1i(u('RF'),2);
@@ -352,7 +370,7 @@ const pass=(mode,src,dst,dx,dy)=>{g.activeTexture(33987);g.bindTexture(3553,src.
 const{a,b,scene}=T_;pass(0,scene,a,1/S.w,1/S.h);for(const k of[1,2]){pass(1,a,b,k/a.w,0);pass(1,b,a,0,k/a.h)}
 g.activeTexture(33988);g.bindTexture(3553,a.tex);pass(2,scene,null,0,0);
 g.activeTexture(33988);g.bindTexture(3553,null)}
-function frame(now){const dt=last?Math.min((now-last)/1000,.05):0;last=now;
+function frame(now){if(last&&playing)pace(now-last);const dt=last?Math.min((now-last)/1000,.05):0;last=now;
 const k=c=>keys[c]?1:0;let f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),s=k('KeyD')-k('KeyA'),run=k('ShiftLeft');lx+=(k('ArrowRight')-k('ArrowLeft'))*dt*2;
 if(mv){f=-mv.dy/50;s=mv.dx/50;if(Math.hypot(f,s)>1.5)run=1}
 if(!started){lx=dt*.08;spin+=lx}else if(spin){lx-=spin;spin=0}
