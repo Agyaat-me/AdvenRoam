@@ -159,10 +159,18 @@ fn meshes() -> [Vec<f32>; 13] {
     m
 }
 
+const TOWER: f32 = 42.0;
+/// How far inside the river's channel a point is (0 on dry land); pools do not count.
+fn river(x: f32, z: f32) -> f32 {
+    let bend = (noise(x / 37.0, 3.1) - 0.5) * 34.0 + (noise(x / 11.0, 9.7) - 0.5) * 8.0;
+    let wide = 11.0 + noise(x / 23.0, 5.5) * 8.0;
+    (1.0 - (z + 80.0 - bend).abs() / wide).max(0.0)
+}
 struct Game {
+    stones: Vec<(f32, f32)>, safe: (f32, f32), climb: f32, lookout: bool,
     p: V, vy: f32, yaw: f32, pit: f32, t: f32, center: Option<(f32, f32)>,
     start: (f32, f32), route: Vec<(f32, f32)>, next: usize, stamina: f32, walked: f32, trees: Vec<V>,
-    mesh: [Vec<f32>; 13], inst: [Vec<f32>; 13], land: Vec<f32>, out: [f32; 32], third: bool, fly: bool,
+    mesh: [Vec<f32>; 13], inst: [Vec<f32>; 13], land: Vec<f32>, out: [f32; 36], third: bool, fly: bool,
 }
 impl Game {
     fn new() -> Game {
@@ -181,12 +189,34 @@ impl Game {
             route.push((best, z));
         }
         let start = route.remove(0);
-        Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
-            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 32], third: false, fly: false }
+        let mut g = Game { p: [x, height(x, 0.0), 0.0], vy: 0.0, yaw: 0.0, pit: 0.0, t: 0.0, center: None, start, route, next: 0, stamina: 1.0, walked: 0.0,
+            trees: vec![], mesh: meshes(), inst: Default::default(), land: vec![0.0; N * N * 3], out: [0.0; 36], third: false, stones: vec![], safe: (x, 0.0), climb: 0.0, lookout: false, fly: false };
+        g.stones = g.crossing();
+        g
+    }
+    /// Stepping stones where the trail first meets the deep water of the river.
+    fn crossing(&self) -> Vec<(f32, f32)> {
+        let pts: Vec<(f32, f32)> = std::iter::once(self.start).chain(self.route.iter().copied()).collect();
+        for w in pts.windows(2) {
+            let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let len = dx.hypot(dz);
+            let at = |d: f32| (w[0].0 + dx * d / len, w[0].1 + dz * d / len);
+            let wet = |d: f32| { let p = at(d); river(p.0, p.1) > 0.0 && height(p.0, p.1) < 8.25 };
+            let mut d = 0.0;
+            while d < len && !wet(d) { d += 0.25; }
+            if d < len {
+                let mut out = vec![];
+                let mut s = d + 0.4;
+                while s < len && (wet(s) || wet(s - 1.4)) { out.push(at(s)); s += 2.8; }
+                return out;
+            }
+        }
+        vec![]
     }
     fn build(&mut self, cx: f32, cz: f32) {
         for (i, v) in self.land.chunks_mut(3).enumerate() {
-            let (x, z) = (cx - 96.0 + (i % N) as f32 * 1.5, cz - 96.0 + (i / N) as f32 * 1.5);
+            let sp = if self.lookout { 10.0 } else { 1.5 };
+            let (x, z) = (cx - 64.0 * sp + (i % N) as f32 * sp, cz - 64.0 * sp + (i / N) as f32 * sp);
             v.copy_from_slice(&[x, height(x, z), z]);
         }
         for (i, v) in self.inst.iter_mut().enumerate() { if i != 4 { v.clear(); } }
@@ -199,6 +229,19 @@ impl Game {
             let t = (((a - w[0].0) * dx + (b - w[0].1) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0);
             (a - w[0].0 - dx * t).hypot(b - w[0].1 - dz * t) < width
         });
+        for &(a, b) in &self.stones { self.inst[2].extend_from_slice(&[a, 7.55, b, 1.0]); }
+        if self.lookout {
+            for i in 0..100 { for j in 0..100 {
+                let (gi, gj) = ((cx / 10.0).round() + i as f32 - 50.0, (cz / 10.0).round() + j as f32 - 50.0);
+                let (a, b) = (gi * 10.0 + rnd(gi, gj, 2) * 9.0, gj * 10.0 + rnd(gi, gj, 3) * 9.0);
+                let y = height(a, b);
+                if y < 9.0 || y > 48.0 || rnd(gi, gj, 1) > 0.6 || path(a, b, 3.2) { continue; }
+                let kind = rnd(gi, gj, 20);
+                let k = if y < 19.0 && kind < 0.35 { 6 } else if kind > 0.7 { 12 } else { 5 };
+                self.inst[k].extend_from_slice(&[a, y - 0.2, b, 1.2 + rnd(gi, gj, 4)]);
+            } }
+            return;
+        }
         // a few loose pebbles, unevenly scattered along the dirt trail
         for (n, w) in pts.windows(2).enumerate() {
             let (dx, dz) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
@@ -238,6 +281,8 @@ impl Game {
                 }
             }
         }
+        let t = route[route.len() - 1];
+        for (a, b) in [(-2.2, -2.2), (2.2, -2.2), (-2.2, 2.2), (2.2, 2.2)] { self.trees.push([t.0 + a, t.1 + b, 0.45]); }
         for i in 0..60 { for j in 0..60 {
             let (gi, gj) = (((cx - 84.0) / 2.8).ceil() + i as f32, ((cz - 84.0) / 2.8).ceil() + j as f32);
             let (x, z) = (gi * 2.8, gj * 2.8);
@@ -274,7 +319,9 @@ impl Game {
         self.yaw += lx;
         self.pit = (self.pit + ly).clamp(-1.0, 1.0);
         let moving = f != 0.0 || s != 0.0;
-        let run = run && moving && self.stamina > 0.15;
+        // no running starts on the river bed or the stepping stones
+        let ford = river(self.p[0], self.p[2]) > 0.0 && height(self.p[0], self.p[2]) < 8.25;
+        let run = run && moving && !ford && self.stamina > 0.15;
         let tired = if self.stamina < 0.15 { 0.55 } else { 1.0 };
         // wading is slow, and slower the deeper it gets (the water surface is at 8)
         let depth = (8.0 - self.p[1]).clamp(0.0, 1.0);
@@ -282,6 +329,7 @@ impl Game {
         let step = if run { 7.5 } else { 4.0 } * wade * tired * dt / (f * f + s * s).sqrt().max(1.0);
         let (sy, cy) = self.yaw.sin_cos();
         let mut x = self.p[0] + (sy * f + cy * s) * step;
+        let (wx, wz) = (sy * f + cy * s, -cy * f + sy * s);
         let mut z = self.p[2] + (-cy * f + sy * s) * step;
         let (ox, oz) = (self.p[0], self.p[2]);
         let len = (x - ox).hypot(z - oz);
@@ -295,13 +343,26 @@ impl Game {
             let d = (x - t[0]).hypot(z - t[1]);
             if d < t[2] && d > 0.0 { x = t[0] + (x - t[0]) / d * t[2]; z = t[1] + (z - t[1]) / d * t[2]; }
         }
-        let ground = height(x, z).max(7.0);
+        // the lookout tower stands on the last checkpoint, with a ladder on its south side
+        let (tx, tz) = self.route[self.route.len() - 1];
+        let base = height(tx, tz);
+        let top = base + TOWER;
+        let lad = (x - tx).abs() < 0.8 && self.p[1] < base + 3.0 && z > tz + 2.0 && z < tz + 3.3;
+        let deck = !self.fly && self.p[1] > top - 0.6 && (ox - tx).abs() < 2.3 && (oz - tz).abs() < 2.3;
+        if self.climb == 0.0 {
+            if !self.fly && lad && wz < -0.3 { self.climb = 1.0; }
+            if deck && (x - tx).abs() < 0.8 && z > tz + 1.8 && wz > 0.3 { self.climb = -1.0; self.p[1] = top - 0.1; }
+        }
+        let mut ground = height(x, z).max(7.0);
+        if self.stones.iter().any(|q| (x - q.0).hypot(z - q.1) < 0.8) { ground = ground.max(8.35); }
+        if deck && self.climb == 0.0 { ground = top; x = x.clamp(tx - 1.9, tx + 1.9); z = z.clamp(tz - 1.9, tz + 1.9); }
         if jump && self.p[1] <= ground + 0.1 { self.vy = 7.0; }
         self.vy -= 18.0 * dt;
         let mut y = self.p[1] + self.vy * dt;
         if y < ground { y = ground; self.vy = 0.0; }
         if self.fly {
             // nose follows the view; W and S set the speed, A and D turn
+            self.climb = 0.0;
             self.yaw += s * dt * 1.4;
             let v = (16.0 + 9.0 * f) * dt;
             let (a, b) = self.yaw.sin_cos();
@@ -310,18 +371,36 @@ impl Game {
             y = (self.p[1] + self.pit.sin() * v).max(height(x, z).max(8.0) + 2.0).min(90.0);
             self.vy = 0.0;
         }
+        if self.climb != 0.0 {
+            y = self.p[1] + self.climb * f * 7.0 * dt;
+            x = tx; z = tz + 2.55; self.vy = 0.0;
+            if y >= top { y = top; z = tz + 1.4; self.climb = 0.0; }
+            else if y <= base { y = base; z = tz + 3.6; self.climb = 0.0; }
+        }
+        // the river's deep current carries you back to the bank you came from
+        let mut swept = 0.0;
+        if river(x, z) > 0.0 && y < 7.75 { x = self.safe.0; z = self.safe.1; y = height(x, z); self.vy = 0.0; swept = 1.0; }
+        else if height(x, z) > 8.45 && self.climb == 0.0 && y < height(x, z) + 0.1 { self.safe = (x, z); }
+        self.out[35] = swept;
+        self.out[34] = base;
+        self.out[33] = if self.climb == 0.0 && y > ground + 0.25 { 1.0 } else { 0.0 };
         self.p = [x, y, z];
         if !self.fly { self.walked += (x - ox).hypot(z - oz); }
-        let c = ((x / 12.0).round() * 12.0, (z / 12.0).round() * 12.0);
-        let rebuilt = self.center != Some(c);
+        let high = !self.fly && y > base + 9.0 && (x - tx).hypot(z - tz) < 8.0;
+        let grid = if high { 48.0 } else { 12.0 };
+        let c = ((x / grid).round() * grid, (z / grid).round() * grid);
+        let rebuilt = self.center != Some(c) || high != self.lookout;
+        self.lookout = high;
+        self.out[32] = if high { 10.0 } else { 1.5 };
         if rebuilt { self.center = Some(c); self.build(c.0, c.1); }
         self.inst[4].clear();
         let (mut best, mut bearing) = (0.0, 0.0);
         if let Some(&q) = self.route.get(self.next) {
             best = (q.0 - x).hypot(q.1 - z);
             bearing = (q.0 - x).atan2(z - q.1) - self.yaw;
-            if best < 3.0 && !self.fly { self.next += 1; self.stamina = 1.0; }
-            self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1), q.1, 1.6]);
+            let last = self.next + 1 == self.route.len();
+            if best < 3.0 && !self.fly && (!last || y > top - 1.0) { self.next += 1; self.stamina = 1.0; }
+            self.inst[4].extend_from_slice(&[q.0, height(q.0, q.1) + if last { TOWER } else { 0.0 }, q.1, 1.6]);
         }
         let found = self.next;
         let bob = if moving && !self.fly { (self.walked * 3.2).sin() * 0.06 } else { 0.0 };
@@ -351,8 +430,8 @@ impl Game {
         let fx = fy / aspect;
         let o = &mut self.out;
         o[..8].copy_from_slice(&[e[0], e[1], e[2], self.t, found as f32, best, bearing, if rebuilt { 1.0 } else { 0.0 }]);
-        for i in 0..3 { o[8 + i * 4..12 + i * 4].copy_from_slice(&[r[i] * fx, up[i] * fy, fw[i] * 1.001, fw[i]]); }
-        o[20..24].copy_from_slice(&[-dot(r) * fx, -dot(up) * fy, -dot(fw) * 1.001 - 0.4, -dot(fw)]);
+        for i in 0..3 { o[8 + i * 4..12 + i * 4].copy_from_slice(&[r[i] * fx, up[i] * fy, fw[i] * 1.0002, fw[i]]); }
+        o[20..24].copy_from_slice(&[-dot(r) * fx, -dot(up) * fy, -dot(fw) * 1.0002 - 0.4, -dot(fw)]);
     }
 }
 static mut G: Option<Game> = None;
